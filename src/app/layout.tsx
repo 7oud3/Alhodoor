@@ -62,6 +62,8 @@ export default function RootLayout({
         <meta name="google-signin-client_id" content="24940764496-iep9gluuur5ndtj8okrgj3pth0vsr1vl.apps.googleusercontent.com" />
         <meta name="google-site-verification" content="24940764496-iep9gluuur5ndtj8okrgj3pth0vsr1vl.apps.googleusercontent.com" />
       </head>
+      <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4623312192017580"
+     crossorigin="anonymous"></script>
       <body className="font-body antialiased">
         <Script id="register-sw">
           {`
