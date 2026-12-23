@@ -5,7 +5,7 @@ import { GlobalConfig } from "@/lib/definitions";
 import { doc, setDoc } from "firebase/firestore";
 import { useMemo } from 'react';
 
-export const DEFAULT_LOGO = "https://i.ibb.co/Nbhqk4f/36465.png";
+export const DEFAULT_LOGO = "/favicon.svg";
 export const DEFAULT_NAME = "الحضور";
 export const DEFAULT_VERSION = "v4.0.0";
 export const DEFAULT_LOGIN_BG = "https://picsum.photos/seed/dunes/1920/1080";
@@ -35,7 +35,7 @@ export function useAppConfig() {
 
   const memoizedConfig = useMemo(() => ({
     appName: config?.appName || DEFAULT_NAME,
-    appLogo: config?.appLogo || DEFAULT_LOGO,
+    appLogo: DEFAULT_LOGO,
     appVersion: config?.appVersion || DEFAULT_VERSION,
     loginBg: config?.loginBg || DEFAULT_LOGIN_BG,
     signupBg: config?.signupBg || DEFAULT_SIGNUP_BG,
