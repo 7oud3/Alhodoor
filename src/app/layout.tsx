@@ -16,8 +16,15 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   robots: 'index, follow',
   icons: {
-    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
-    apple: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+    icon: [
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: 'any' },
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '16x16' },
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '32x32' },
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '192x192' },
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '512x512' },
+    ],
+    shortcut: [{ url: '/favicon.svg?v=3', type: 'image/svg+xml' }],
+    apple: [{ url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '180x180' }],
   },
   openGraph: {
     title: 'الحضور',
