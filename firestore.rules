@@ -1,44 +1,70 @@
-
 rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // ملحوظة أمان: الأدمن مربوط حالياً بإيميلين ثابتين هنا وفي الكود.
+    // الخطوة التالية الموصى بها: custom claims (admin: true) من السيرفر،
+    // وبعدها حذف الإيميلات من القواعد.
     function isOwner() {
       return request.auth != null && (
-        request.auth.token.email == 'cybenode.site@gmail.com' || 
+        request.auth.token.email == 'cybenode.site@gmail.com' ||
         request.auth.token.email == 'support.cybenode.site@gmail.com'
       );
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    // حقول صلاحيات واشتراك: الأدمن/السيرفر بس هو اللي يغيّرها.
+    // المستخدم ممنوع ينشئها أو يعدّلها أو يحذفها من مستنده.
+    function protectedUserFields() {
+      return [
+        'isBlocked',
+        'isVerified',
+        'isAssistant',
+        'assignedTeacherId',
+        'hasAssistantPackage',
+        'assistantExpiresAt'
+      ];
     }
 
     function isAssistantOf(teacherId) {
-      let userDoc = getUserData();
-      return request.auth != null && 
-             userDoc.isAssistant == true && 
-             userDoc.assignedTeacherId == teacherId;
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return request.auth != null &&
+             exists(userPath) &&
+             get(userPath).data.get('isAssistant', false) == true &&
+             get(userPath).data.get('assignedTeacherId', '') == teacherId;
     }
 
     match /users/{userId} {
       allow read: if request.auth != null && (
-        request.auth.uid == userId || 
-        isOwner() || 
+        request.auth.uid == userId ||
+        isOwner() ||
         isAssistantOf(userId) ||
         (resource == null)
       );
-      
-      allow write: if request.auth != null && (
-        request.auth.uid == userId || 
+
+      // إنشاء المستند لأول مرة: من غير أي حقل صلاحية/اشتراك.
+      allow create: if request.auth != null &&
+        request.auth.uid == userId &&
+        !request.resource.data.keys().hasAny(protectedUserFields());
+
+      // تعديل البيانات العادية (اسم/صورة/هاتف/توقيت دفع...) مسموح،
+      // لكن أي لمس لحقل محمي مرفوض. الأدمن يقدر يعدّل أي حاجة.
+      allow update: if isOwner() || (
+        request.auth != null &&
+        request.auth.uid == userId &&
+        !request.resource.data.diff(resource.data)
+          .affectedKeys().hasAny(protectedUserFields())
+      );
+
+      allow delete: if request.auth != null && (
+        request.auth.uid == userId ||
         isOwner()
       );
-      
+
       match /{allSub=**} {
         allow read, write: if request.auth != null && (
-          request.auth.uid == userId || 
-          isAssistantOf(userId) || 
+          request.auth.uid == userId ||
+          isAssistantOf(userId) ||
           isOwner()
         );
       }
@@ -49,9 +75,44 @@ service cloud.firestore {
     match /{path=**}/payments/{id} { allow read: if isOwner(); }
     match /{path=**}/exams/{id} { allow read: if isOwner(); }
 
-    match /appConfig/{id} { allow read: if true; allow write: if isOwner(); }
-    match /deletionRequests/{id} { allow read, write: if request.auth != null && (request.auth.uid == id || isOwner()); }
-    match /reviews/{id} { allow read: if true; allow write: if request.auth != null; }
-    match /reviewPermissions/{id} { allow read: if true; allow write: if isOwner(); }
+    // إعدادات عامة للهوية والروابط بس (اسم/شعار/روابط دعم).
+    // ممنوع تخزين أي سر أو بيانات حساسة هنا لأن القراءة عامة
+    // (صفحة الدخول محتاجاها قبل تسجيل الدخول).
+    match /appConfig/{id} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    match /deletionRequests/{id} {
+      allow read, write: if request.auth != null && (request.auth.uid == id || isOwner());
+    }
+
+    // التقييمات: القراءة عامة للعرض، لكن الإنشاء بس لمن عنده إذن
+    // تقييم فعلي من الأدمن، وببيانات سليمة وباسمه هو.
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if request.auth != null &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.keys().hasOnly(
+          ['userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt']) &&
+        request.resource.data.rating is int &&
+        request.resource.data.rating >= 1 &&
+        request.resource.data.rating <= 5 &&
+        request.resource.data.comment is string &&
+        request.resource.data.comment.size() > 0 &&
+        request.resource.data.comment.size() <= 2000 &&
+        exists(/databases/$(database)/documents/reviewPermissions/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/reviewPermissions/$(request.auth.uid))
+          .data.get('canReview', false) == true;
+      allow update, delete: if isOwner();
+    }
+
+    // أذونات التقييم: صاحبها يشوفها ويمسحها بعد الاستخدام،
+    // والأدمن بس هو اللي ينشئها أو يعدّلها. مفيش قراءة عامة.
+    match /reviewPermissions/{id} {
+      allow read, delete: if request.auth != null &&
+        (request.auth.uid == id || isOwner());
+      allow create, update: if isOwner();
+    }
   }
 }
