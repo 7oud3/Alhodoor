@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Link2,
   Loader2,
   MessageCircle,
   Minus,
@@ -38,6 +39,7 @@ import {
   normalizeEgyptianMobile,
   whatsAppHref,
   workerErrorMessage,
+  ADDON_CATALOG,
   PAYMENT_PLANS,
   PLAN_CATALOG,
   PLAN_COMPARISON,
@@ -57,6 +59,8 @@ const POLL_TIMEOUT_MS = 10 * 60 * 1000;
 const PLAN_ICONS: Record<PlanId, LucideIcon> = {
   free: Sparkles,
   assistant: UserCheck,
+  links_monthly: Link2,
+  links_yearly: Link2,
 };
 
 interface UserProfile {
@@ -66,6 +70,7 @@ interface UserProfile {
   subscriptionStatus?: string;
   hasAssistantPackage?: boolean;
   assistantExpiresAt?: unknown;
+  shortLinksExpiresAt?: unknown;
   /** حقول قديمة محتملة قبل توحيد أسماء الاشتراك. */
   isFree?: boolean;
   plan?: string;
@@ -330,11 +335,13 @@ export default function PlansPage() {
 
   const { plan: currentPlan, expiresAt, expiredPlan } = currentPlanOf(userProfile);
   const selected = PAYMENT_PLANS[selectedPlan];
+  const selectedDays = ADDON_CATALOG.find((a) => a.id === selectedPlan)?.days ?? 30;
+  const selectedDuration = selectedDays === 365 ? 'سنة كاملة' : '30 يوماً';
   const isRenewal = currentPlan === selectedPlan;
   const isSwitch = currentPlan !== 'free' && !isRenewal;
   const manualSubscribeHref = whatsAppHref(
     config.contactPhone,
-    `أهلاً، أريد الاشتراك في ${selected.name} (${selected.price} ج.م لمدة 30 يوماً) في منصة الحضور.`,
+    `أهلاً، أريد الاشتراك في ${selected.name} (${selected.price} ج.م لمدة ${selectedDuration}) في منصة الحضور.`,
   );
   const waitingHelpHref = whatsAppHref(
     config.contactPhone,
@@ -565,6 +572,61 @@ export default function PlansPage() {
             </p>
           </section>
 
+
+          <section aria-labelledby="addons-title" className="space-y-4">
+            <div className="space-y-1">
+              <h2 id="addons-title" className="text-2xl font-black">باقات إضافية اختيارية</h2>
+              <p className="font-semibold text-muted-foreground">
+                اختصار روابط أولياء الأمور تلقائياً، مع معاينة احترافية يظهر فيها اسم الطالب وصورتك عند مشاركة الرابط.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
+              {ADDON_CATALOG.map((addon) => {
+                const addonExpiry = toDate(userProfile?.shortLinksExpiresAt);
+                const addonActive = Boolean(addonExpiry && addonExpiry.getTime() > Date.now());
+                return (
+                  <Card key={addon.id} className="relative flex flex-col overflow-hidden rounded-[2rem] border-2 border-primary/30 bg-gradient-to-b from-primary/5 to-card shadow-xl sm:rounded-[2.5rem]">
+                    {addon.id === 'links_yearly' && (
+                      <Badge className="absolute left-5 top-5 rounded-lg bg-yellow-400 px-3 py-1 font-black text-slate-900">الأوفر</Badge>
+                    )}
+                    <CardHeader className="p-6 pb-4 sm:p-8">
+                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-xl shadow-primary/20">
+                        <Link2 className="h-7 w-7" />
+                      </div>
+                      <CardTitle className="text-xl font-black text-primary">{addon.name}</CardTitle>
+                      <p className="font-semibold text-muted-foreground">{addon.tagline}</p>
+                      <div className="mt-2 flex items-end gap-2">
+                        <span className="text-4xl font-black tabular-nums">{addon.price}</span>
+                        <span className="pb-1 font-bold text-muted-foreground">ج.م / {addon.days === 365 ? 'سنة' : '30 يوماً'}</span>
+                      </div>
+                      {addonActive && addonExpiry && (
+                        <Badge className="mt-3 w-fit rounded-lg bg-emerald-500 font-black text-white">
+                          مفعّلة حتى {formatDate(addonExpiry)}
+                        </Badge>
+                      )}
+                    </CardHeader>
+                    <CardContent className="flex flex-1 flex-col p-6 pt-2 sm:p-8 sm:pt-4">
+                      <ul className="flex-1 space-y-3">
+                        {addon.features.map((feature) => (
+                          <li key={feature} className="flex items-start gap-3 font-bold">
+                            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                            {feature}
+                          </li>
+                        ))}
+                      </ul>
+                      <Button
+                        onClick={() => { setSelectedPlan(addon.id); setStep('pay'); }}
+                        className="mt-8 h-14 w-full rounded-2xl text-lg font-black shadow-lg shadow-primary/20"
+                      >
+                        {addonActive ? 'جدّد الباقة الإضافية' : 'اشترِ الباقة الإضافية'}
+                      </Button>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+
           {manualSubscribeHref && (
             <div className="space-y-3 rounded-[2rem] border border-dashed border-primary/20 bg-primary/5 p-6 text-center">
               <p className="font-bold leading-relaxed text-muted-foreground">
@@ -593,7 +655,7 @@ export default function PlansPage() {
                 <p className="mt-1 font-bold text-muted-foreground">
                   {selected.name} —{' '}
                   <span className="font-black text-primary">
-                    {selected.price} ج.م لمدة 30 يوماً
+                    {selected.price} ج.م لمدة {selectedDuration}
                   </span>{' '}
                   بالمحفظة الإلكترونية
                 </p>
@@ -604,8 +666,8 @@ export default function PlansPage() {
             {(isRenewal || isSwitch) && (
               <div className="rounded-3xl border border-primary/20 bg-primary/5 p-5 font-bold leading-relaxed">
                 {isRenewal
-                  ? `تجديد: ستُضاف 30 يوماً إلى اشتراكك الحالي${expiresAt ? ` الذي ينتهي في ${formatDate(expiresAt)}` : ''}.`
-                  : `تبديل باقة: سيبدأ العمل بـ${selected.name} فور تأكيد الدفع، وتُضاف 30 يوماً إلى تاريخ انتهاء اشتراكك الحالي${expiresAt ? ` (${formatDate(expiresAt)})` : ''}.`}
+                  ? `تجديد: ستُضاف مدة الباقة (${selectedDuration}) إلى اشتراكك الحالي${expiresAt ? ` الذي ينتهي في ${formatDate(expiresAt)}` : ''}.`
+                  : `تبديل باقة: سيبدأ العمل بـ${selected.name} فور تأكيد الدفع، وتُضاف مدة الباقة (${selectedDuration}) إلى تاريخ انتهاء اشتراكك الحالي${expiresAt ? ` (${formatDate(expiresAt)})` : ''}.`}
               </div>
             )}
 
