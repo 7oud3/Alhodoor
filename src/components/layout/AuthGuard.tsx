@@ -54,9 +54,9 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     if (!user || !firestore) return;
     setIsFinalizingDeletion(true);
     try {
-      await deleteUser(user);
-      await deleteDoc(doc(firestore, 'deletionRequests', user.uid));
       await deleteDoc(doc(firestore, 'users', user.uid));
+      await deleteDoc(doc(firestore, 'deletionRequests', user.uid));
+      await deleteUser(user);
     } catch (e) {
       signOut(auth);
     } finally {
