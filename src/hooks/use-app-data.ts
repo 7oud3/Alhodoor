@@ -114,10 +114,11 @@ export async function syncStudentPortal(firestore: any, rtdb: any, teacherId: st
     }
 }
 
+const targetUidCache = new Map<string,string>();
 export function useTargetUid() {
     const { user } = useUser();
     const firestore = useFirestore();
-    const [targetUid, setTargetUid] = useState<string | undefined>(undefined);
+    const [targetUid, setTargetUid] = useState<string | undefined>(() => user ? targetUidCache.get(user.uid) : undefined);
     
     useEffect(() => {
         if (!user || !firestore) {
@@ -130,9 +131,9 @@ export function useTargetUid() {
             if (snap.exists()) {
                 const data = snap.data();
                 if (data.isAssistant && data.assignedTeacherId) {
-                    setTargetUid(data.assignedTeacherId);
+                    targetUidCache.set(user.uid, data.assignedTeacherId); setTargetUid(data.assignedTeacherId);
                 } else {
-                    setTargetUid(user.uid);
+                    targetUidCache.set(user.uid, user.uid); setTargetUid(user.uid);
                 }
             }
         });
@@ -362,16 +363,32 @@ export function useLivePortalSync() {
   useEffect(() => {
     if (!firestore || !rtdb || !user || !targetUid) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const schedule = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { syncAll(); }, 1500);
+    const pending = new Set<string>();
+    let syncAllPending = false;
+    const flush = async () => {
+      if (syncAllPending) { syncAllPending = false; pending.clear(); await syncAll(); return; }
+      const ids = Array.from(pending); pending.clear();
+      for (const id of ids) await syncStudentPortal(firestore, rtdb, targetUid, id);
+      if (ids.length) setLastSync(new Date());
+    };
+    const schedule = () => { if (timer) clearTimeout(timer); timer = setTimeout(flush, 2500); };
+    // تجاهل أول لقطة لكل مستمع (البيانات الموجودة أصلاً) ومزامنة المتغير فقط
+    const watch = (refObj: any, pick: (d: any) => string | null) => {
+      let first = true;
+      return onSnapshot(refObj, (snap: any) => {
+        if (first) { first = false; return; }
+        if (snap.docChanges) {
+          snap.docChanges().forEach((c: any) => { const id = pick(c.doc); if (id) pending.add(id); else syncAllPending = true; });
+        } else syncAllPending = true;
+        schedule();
+      }, () => {});
     };
     const unsubs = [
-      onSnapshot(collection(firestore, `users/${targetUid}/students`), schedule, () => {}),
-      onSnapshot(collection(firestore, `users/${targetUid}/attendance`), schedule, () => {}),
-      onSnapshot(collection(firestore, `users/${targetUid}/payments`), schedule, () => {}),
-      onSnapshot(collection(firestore, `users/${targetUid}/exams`), schedule, () => {}),
-      onSnapshot(doc(firestore, `users/${targetUid}/config`, 'payments'), schedule, () => {}),
+      watch(collection(firestore, `users/${targetUid}/students`), (d: any) => d.id),
+      watch(collection(firestore, `users/${targetUid}/attendance`), (d: any) => d.data()?.studentId || null),
+      watch(collection(firestore, `users/${targetUid}/payments`), (d: any) => d.data()?.studentId || null),
+      watch(collection(firestore, `users/${targetUid}/exams`), (d: any) => d.data()?.studentId || null),
+      watch(doc(firestore, `users/${targetUid}/config`, 'payments'), () => null),
     ];
     return () => { if (timer) clearTimeout(timer); unsubs.forEach(u => u()); };
   }, [firestore, rtdb, user, targetUid, syncAll]);

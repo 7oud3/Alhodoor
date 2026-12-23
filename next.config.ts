@@ -2,6 +2,12 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  compress: true,
+  poweredByHeader: false,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts', 'date-fns'],
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   /* config options here */
   typescript: {
     ignoreBuildErrors: true,

@@ -38,12 +38,14 @@ export interface UseDocResult<T> {
  * The Firestore DocumentReference. Waits if null/undefined.
  * @returns {UseDocResult<T>} Object with data, isLoading, error.
  */
+const docCache = new Map<string, any>();
+
 export function useDoc<T = any>(
   memoizedDocRef: DocumentReference<DocumentData> | null | undefined,
 ): UseDocResult<T> {
   type StateDataType = WithId<T> | null;
 
-  const [data, setData] = useState<StateDataType>(null);
+  const [data, setData] = useState<StateDataType>(() => (memoizedDocRef && docCache.has(memoizedDocRef.path) ? docCache.get(memoizedDocRef.path) : null));
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
@@ -55,7 +57,8 @@ export function useDoc<T = any>(
       return;
     }
 
-    setIsLoading(true);
+    if (docCache.has(memoizedDocRef.path)) { setData(docCache.get(memoizedDocRef.path)); setIsLoading(false); }
+    else setIsLoading(true);
     setError(null);
     // Optional: setData(null); // Clear previous data instantly
 
@@ -63,7 +66,9 @@ export function useDoc<T = any>(
       memoizedDocRef,
       (snapshot: DocumentSnapshot<DocumentData>) => {
         if (snapshot.exists()) {
-          setData({ ...(snapshot.data() as T), id: snapshot.id });
+          const val = { ...(snapshot.data() as T), id: snapshot.id };
+          docCache.set(memoizedDocRef.path, val);
+          setData(val);
         } else {
           // Document does not exist
           setData(null);
