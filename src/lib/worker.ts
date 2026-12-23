@@ -288,6 +288,22 @@ export interface CreatePaymentResult {
   reference: string;
   message: string;
   amount: number;
+  free?: boolean;
+}
+
+export interface PromoResult { code: string; percent: number; originalAmount: number; amount: number; }
+
+/** التحقق من برومو كود وحساب السعر بعد الخصم. */
+export async function validatePromo(code: string, uid?: string): Promise<PromoResult> {
+  const data = await postJson<WorkerResponse & Partial<PromoResult>>('/promo/validate', {
+    code: code.trim().toUpperCase(), uid: uid || '',
+  });
+  return {
+    code: String(data.code || code.trim().toUpperCase()),
+    percent: Number(data.percent || 0),
+    originalAmount: Number(data.originalAmount || 100),
+    amount: Number(data.amount ?? 100),
+  };
 }
 
 /** إنشاء طلب دفع لباقة عبر محفظة إلكترونية. */
@@ -296,17 +312,19 @@ export async function createPayment(params: {
   plan: PaymentPlan;
   number: string;
   method: WalletMethod;
+  promoCode?: string;
 }): Promise<CreatePaymentResult> {
-  const number = normalizeEgyptianMobile(params.number);
-  if (!number) {
+  const number = params.number ? normalizeEgyptianMobile(params.number) : '';
+  if (params.number && !number) {
     throw new WorkerError('رقم المحفظة غير صحيح. أدخل رقم موبايل مصري مكوّناً من 11 رقماً يبدأ بـ 01.');
   }
 
   const data = await postJson<WorkerResponse & Partial<CreatePaymentResult>>('/create', {
     uid: params.uid,
     plan: params.plan,
-    number,
+    number: number || '',
     method: params.method,
+    promoCode: params.promoCode?.trim().toUpperCase() || '',
   });
 
   if (!data.reference) {
@@ -320,6 +338,7 @@ export async function createPayment(params: {
         ? data.message
         : 'تم إنشاء طلب الدفع. أكّد العملية من محفظتك لإتمام الاشتراك.',
     amount: typeof data.amount === 'number' ? data.amount : PAYMENT_PLANS[params.plan].price,
+    free: data.free === true,
   };
 }
 

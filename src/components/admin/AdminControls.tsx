@@ -59,13 +59,13 @@ export default function AdminControls({ users }: { users: any[] }) {
           <Input value={discount} onChange={e => setDiscount(e.target.value)} type="number" min="1" max="100" className="rounded-xl max-w-28 font-black" />
           <Button className="rounded-xl font-black" onClick={async () => {
             if (!code.trim()) return;
-            await setDoc(doc(firestore, 'promoCodes', code.trim()), { code: code.trim(), discount: Math.min(100, Math.max(1, Number(discount) || 0)), active: true, createdAt: serverTimestamp() });
+            const clean = code.trim().toUpperCase(); const pct = Math.min(100, Math.max(1, Number(discount) || 0)); await setDoc(doc(firestore, 'promoCodes', clean), { code: clean, percent: pct, discount: pct, active: true, maxUses: 0, usedCount: 0, usedBy: [], expiresAt: null, createdAt: serverTimestamp() });
             setCode(''); ok('تم إنشاء الكود');
           }}>إنشاء كود</Button>
         </div>
         {promos.map(p => (
           <div key={p.id} className="flex items-center gap-2 border-b border-dashed pb-2">
-            <span className="font-black flex-1">{p.code} — خصم {p.discount}%</span>
+            <span className="font-black flex-1">{p.code} — خصم {p.percent ?? p.discount}% (اتستخدم {p.usedCount || 0}{p.maxUses ? `/${p.maxUses}` : ''})</span>
             <Button size="sm" variant="outline" className="rounded-xl font-black" onClick={() => updateDoc(doc(firestore, 'promoCodes', p.id), { active: !p.active })}>{p.active ? 'إيقاف' : 'تفعيل'}</Button>
             <Button size="sm" variant="destructive" className="rounded-xl font-black" onClick={() => deleteDoc(doc(firestore, 'promoCodes', p.id))}>حذف</Button>
           </div>))}

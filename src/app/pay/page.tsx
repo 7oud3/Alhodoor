@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowRight, CheckCircle2, Copy, Link2, Loader2, MessageCircle, Share2, ShieldCheck, Wallet, XCircle } from 'lucide-react';
-import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, workerErrorMessage, type WalletMethod } from '@/lib/worker';
+import { ArrowRight, CheckCircle2, Copy, Link2, Loader2, MessageCircle, Share2, ShieldCheck, TicketPercent, Wallet, XCircle } from 'lucide-react';
+import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, validatePromo, workerErrorMessage, type PromoResult, type WalletMethod } from '@/lib/worker';
 
 const SUPPORT_WHATSAPP = '201550729858';
 type Step = 'choose' | 'waiting' | 'success' | 'rejected';
@@ -27,7 +27,12 @@ export default function PayPage() {
   const [forUid, setForUid] = useState('');
   const [payLink, setPayLink] = useState('');
   const [copied, setCopied] = useState(false);
-  useEffect(() => { setForUid(new URLSearchParams(window.location.search).get('for') || ''); }, []);
+  const [promoInput, setPromoInput] = useState('');
+  const [promo, setPromo] = useState<PromoResult | null>(null);
+  const [promoError, setPromoError] = useState('');
+  const [promoBusy, setPromoBusy] = useState(false);
+  const finalAmount = promo ? promo.amount : 100;
+  useEffect(() => { const q = new URLSearchParams(window.location.search); setForUid(q.get('for') || ''); const pc = q.get('promo') || ''; if (pc) setPromoInput(pc); }, []);
 
   const stop = useCallback(() => { if (timer.current) clearInterval(timer.current); timer.current = null; }, []);
   useEffect(() => stop, [stop]);
@@ -41,14 +46,23 @@ export default function PayPage() {
     } catch { /* نكمل المحاولة */ }
   }, [stop]);
 
+  const applyPromo = async () => {
+    if (!promoInput.trim() || promoBusy) return;
+    setPromoBusy(true); setPromoError('');
+    try { setPromo(await validatePromo(promoInput, forUid || user?.uid)); }
+    catch (e) { setPromo(null); setPromoError(workerErrorMessage(e)); }
+    finally { setPromoBusy(false); }
+  };
+
   const pay = async () => {
     const payerUid = forUid || user?.uid;
     if (!payerUid || busy) return;
     const normalized = normalizeEgyptianMobile(number);
-    if (!normalized) { setError('أدخل رقم محفظة مصري صحيح مكوّناً من 11 رقماً يبدأ بـ 01.'); return; }
+    if (!normalized && finalAmount > 0) { setError('أدخل رقم محفظة مصري صحيح مكوّناً من 11 رقماً يبدأ بـ 01.'); return; }
     setError(''); setBusy(true);
     try {
-      const r = await createPayment({ uid: payerUid, plan: 'assistant', number: normalized, method });
+      const r = await createPayment({ uid: payerUid, plan: 'assistant', number: normalized || '', method, promoCode: promo?.code });
+      if (r.free) { setReference(r.reference); setMessage(r.message); setStep('success'); return; }
       setReference(r.reference); setMessage(r.message); setStep('waiting');
       timer.current = setInterval(() => void check(r.reference), 10000);
       void check(r.reference);
@@ -101,7 +115,7 @@ export default function PayPage() {
         <CardHeader className="text-center">
           <Wallet className="mx-auto h-12 w-12 text-primary" />
           <CardTitle className="text-2xl font-black">صفحة الدفع</CardTitle>
-          <p className="font-bold text-muted-foreground">باقة المساعد البشري — 100 ج.م / 30 يوم</p>
+          <p className="font-bold text-muted-foreground">باقة المساعد البشري — {promo ? <><span className="line-through">100</span> {finalAmount}</> : 100} ج.م / 30 يوم</p>
         </CardHeader>
         <CardContent className="space-y-4">
           {step === 'choose' && (<>
@@ -135,10 +149,21 @@ export default function PayPage() {
                 </a>
               </Button>
             </div>
-            <Input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={number} onChange={(e) => setNumber(e.target.value)} className="h-12 rounded-xl text-center text-lg font-black" />
+            <div className="rounded-2xl border-2 border-dashed border-primary/40 p-4">
+              <p className="mb-2 flex items-center gap-2 font-black"><TicketPercent className="h-5 w-5 text-primary" /> عندك برومو كود؟</p>
+              <div className="flex gap-2">
+                <Input value={promoInput} onChange={(e) => setPromoInput(e.target.value)} placeholder="اكتب البرومو كود" dir="ltr" className="h-12 rounded-xl text-center font-black" />
+                <Button type="button" onClick={applyPromo} disabled={promoBusy || !promoInput.trim()} className="h-12 rounded-xl px-6 font-black">
+                  {promoBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : 'تطبيق'}
+                </Button>
+              </div>
+              {promo && <p className="mt-2 font-black text-emerald-600">تم تطبيق خصم {promo.percent}% ✅ هتدفع {finalAmount} ج.م بس</p>}
+              {promoError && <p className="mt-2 font-bold text-destructive">{promoError}</p>}
+            </div>
+            {finalAmount > 0 && <Input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={number} onChange={(e) => setNumber(e.target.value)} className="h-12 rounded-xl text-center text-lg font-black" />}
             {error && <p className="text-center font-bold text-destructive">{error}</p>}
             <Button onClick={pay} disabled={busy} className="h-12 w-full rounded-xl font-black">
-              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : 'ادفع 100 ج.م بالمحفظة'}
+              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : finalAmount === 0 ? 'فعّل الباقة مجاناً بالبرومو كود ✅' : `ادفع ${finalAmount} ج.م بالمحفظة`}
             </Button>
           </>)}
           {step === 'waiting' && (
