@@ -4,10 +4,10 @@ import type {NextConfig} from 'next';
 const nextConfig: NextConfig = {
   async redirects() {
     return [
-      // صفحة التواصل القديمة من المدونة اتبدلت بصفحة /contact الجديدة
-      { source: '/pages/contact-us', destination: '/contact', permanent: true },
-      { source: '/pages/contact-us.html', destination: '/contact', permanent: true },
-      { source: '/p/contact-us.html', destination: '/contact', permanent: true },
+      // صفحة اتصل بنا الجديدة على نفس نمط روابط الصفحات الثابتة
+      { source: '/contact', destination: '/pages/contact-us', permanent: true },
+      { source: '/pages/contact-us.html', destination: '/pages/contact-us', permanent: true },
+      { source: '/p/contact-us.html', destination: '/pages/contact-us', permanent: true },
     ];
   },
   compress: true,

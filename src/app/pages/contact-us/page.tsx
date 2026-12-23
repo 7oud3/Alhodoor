@@ -1,10 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { fetchBlogPageBySlug, type BlogEntry } from '@/lib/blog';
-import { BlogArticle } from '@/components/features/blog/BlogArticle';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,16 +28,11 @@ const inputClass =
   'h-12 rounded-2xl border-border/70 bg-background/60 px-4 text-base font-semibold shadow-none transition focus-visible:border-primary/50 focus-visible:ring-4 focus-visible:ring-primary/10';
 
 export default function Page() {
-  const [page, setPage] = useState<BlogEntry | null>(null);
-  const [done, setDone] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '', website: '' });
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetchBlogPageBySlug('contact-us').then(setPage).catch(() => setPage(null)).finally(() => setDone(true));
-  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -240,25 +232,16 @@ export default function Page() {
                 </Button>
                 <p className="text-center text-sm font-semibold text-muted-foreground sm:col-span-2">
                   بإرسال الرسالة أنت توافق على{' '}
-                  <Link href="/privacy" className="font-black text-primary underline-offset-4 hover:underline">سياسة الخصوصية</Link>
+                  <Link href="/pages/privacy-policy" className="font-black text-primary underline-offset-4 hover:underline">سياسة الخصوصية</Link>
                   {' '}و
-                  <Link href="/terms" className="font-black text-primary underline-offset-4 hover:underline">اتفاقية الاستخدام</Link>.
+                  <Link href="/pages/terms-conditions" className="font-black text-primary underline-offset-4 hover:underline">اتفاقية الاستخدام</Link>.
                 </p>
               </form>
             )}
           </div>
         </div>
 
-        {/* محتوى صفحة التواصل من المدونة */}
-        {!done ? (
-          <div className="mx-auto mt-12 max-w-4xl space-y-4">
-            <Skeleton className="h-10 w-1/2" /><Skeleton className="h-48 rounded-[2rem]" />
-          </div>
-        ) : page ? (
-          <div className="mt-4">
-            <BlogArticle entry={page} backHref="/" backLabel="الرئيسية" />
-          </div>
-        ) : null}
+
       </section>
     </div>
   );
