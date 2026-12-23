@@ -22,7 +22,7 @@ export const WORKER_BASE_URL = (
 ).replace(/\/+$/, '');
 
 /** الباقات المدفوعة المتاحة للدفع عبر المحافظ. */
-export type PaymentPlan = 'pro' | 'assistant';
+export type PaymentPlan = 'assistant';
 
 /** طرق الدفع بالمحافظ الإلكترونية المصرية. */
 export type WalletMethod = 'vf_cash' | 'or_cash' | 'et_cash';
@@ -50,8 +50,7 @@ export interface PlanInfo {
 }
 
 export const PAYMENT_PLANS: Record<PaymentPlan, PlanInfo> = {
-  pro: { id: 'pro', name: 'الباقة الاحترافية', price: 99 },
-  assistant: { id: 'assistant', name: 'باقة المساعد الشخصي', price: 100 },
+  assistant: { id: 'assistant', name: 'باقة المساعد البشري', price: 100 },
 };
 
 /** كل الباقات المعروضة في صفحة /plans (المجانية للعرض فقط، لا تُدفع). */
@@ -73,38 +72,26 @@ export const PLAN_CATALOG: PlanCatalogEntry[] = [
     id: 'free',
     name: 'الباقة المجانية',
     price: 0,
-    tagline: 'ابدأ إدارة فصولك من غير أي تكلفة',
+    tagline: 'تحكم كامل وكل مميزات المنصة من غير أي تكلفة',
     days: 0,
     features: [
-      'تسجيل الحضور والغياب لطلابك',
-      'إدارة بيانات الطلاب والمجموعات',
-      'متابعة المصروفات الأساسية',
-      'تقارير حضور بسيطة',
-    ],
-  },
-  {
-    id: 'pro',
-    name: PAYMENT_PLANS.pro.name,
-    price: PAYMENT_PLANS.pro.price,
-    tagline: 'كل أدوات المنصة المتقدمة لمدة 30 يوماً',
-    days: 30,
-    features: [
-      'كل مزايا الباقة المجانية',
-      'تقارير شهرية مفصلة لكل طالب',
+      'تحكم كامل في حسابك وكل أدوات المنصة',
+      'تسجيل الحضور والغياب وإدارة الطلاب والمجموعات',
       'متابعة مالية كاملة للمصروفات والمتأخرات',
-      'إشعارات ورسائل لأولياء الأمور',
-      'مساعد ذكي لتحليل الطلاب وصياغة الرسائل',
-      'أولوية في الدعم الفني',
+      'تقارير شهرية مفصلة ورسائل أولياء الأمور',
+      'مساعد ذكي لتحليل الطلاب وصياغة الرسائل والأسئلة',
+      'بوابة ولي الأمر ودفع المصاريف ومحفظة المدرس',
     ],
   },
   {
     id: 'assistant',
     name: PAYMENT_PLANS.assistant.name,
     price: PAYMENT_PLANS.assistant.price,
-    tagline: 'مساعد بشري يدير حسابك نيابة عنك لمدة 30 يوماً',
+    tagline: 'كل مميزات المجانية + مساعد بشري يدير معاك لمدة 30 يوماً',
     days: 30,
     features: [
-      'مساعد مخصص لإدارة حسابك بالكامل',
+      'كل مميزات الباقة المجانية والتحكم الكامل',
+      'مساعد بشري مخصص يدير معاك الحساب',
       'تسجيل بيانات الطلاب الجدد نيابة عنك',
       'متابعة يومية للحضور والغياب بدقة',
       'تنظيم السجلات المالية وتحصيل الرسوم',
@@ -121,21 +108,20 @@ export const PLAN_CATALOG: PlanCatalogEntry[] = [
 export interface PlanComparisonRow {
   label: string;
   free: boolean | string;
-  pro: boolean | string;
   assistant: boolean | string;
 }
 
 export const PLAN_COMPARISON: PlanComparisonRow[] = [
-  { label: 'تسجيل الحضور والغياب', free: true, pro: true, assistant: 'نيابة عنك' },
-  { label: 'إدارة الطلاب والمجموعات', free: true, pro: true, assistant: 'نيابة عنك' },
-  { label: 'متابعة المصروفات والمتأخرات', free: 'أساسية', pro: 'كاملة', assistant: 'تنظيم وتحصيل' },
-  { label: 'تقارير الحضور', free: 'بسيطة', pro: 'شهرية مفصلة', assistant: 'تقرير شهري لولي الأمر' },
-  { label: 'رسائل وإشعارات أولياء الأمور', free: false, pro: true, assistant: true },
-  { label: 'المساعد الذكي (تحليل ورسائل وأسئلة)', free: false, pro: true, assistant: false },
-  { label: 'مساعد بشري يدير الحساب', free: false, pro: false, assistant: true },
-  { label: 'تواصل واتساب على مدار الساعة', free: false, pro: false, assistant: true },
-  { label: 'أولوية الدعم الفني', free: false, pro: true, assistant: true },
-  { label: 'مدة الاشتراك', free: 'دائماً', pro: '30 يوماً', assistant: '30 يوماً' },
+  { label: 'تسجيل الحضور والغياب', free: true, assistant: 'نيابة عنك' },
+  { label: 'إدارة الطلاب والمجموعات', free: true, assistant: 'نيابة عنك' },
+  { label: 'متابعة المصروفات والمتأخرات', free: 'كاملة', assistant: 'تنظيم وتحصيل' },
+  { label: 'تقارير الحضور', free: 'شهرية مفصلة', assistant: 'تقرير شهري لولي الأمر' },
+  { label: 'رسائل وإشعارات أولياء الأمور', free: true, assistant: true },
+  { label: 'المساعد الذكي (تحليل ورسائل وأسئلة)', free: true, assistant: true },
+  { label: 'مساعد بشري يدير الحساب', free: false, assistant: true },
+  { label: 'تواصل واتساب على مدار الساعة', free: false, assistant: true },
+  { label: 'أولوية الدعم الفني', free: true, assistant: true },
+  { label: 'مدة الاشتراك', free: 'دائماً', assistant: '30 يوماً' },
 ];
 
 export interface WalletMethodInfo {
