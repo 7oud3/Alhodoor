@@ -2,6 +2,7 @@
 'use client';
 
 import { useUser, useFirestore } from '@/firebase';
+import { uploadImage } from '@/lib/worker';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useRef, Suspense } from 'react';
@@ -77,21 +78,12 @@ function SettingsContent() {
     if (!file || !field) return;
 
     setIsUploading(field);
-    const body = new FormData();
-    body.append('image', file);
-
     try {
-        const res = await fetch('https://api.imgbb.com/1/upload?key=d015dd34e005b5dd56d68d2fe147c267', {
-            method: 'POST',
-            body
-        });
-        const result = await res.json();
-        if (result.success) {
-            setFormData((prev: any) => ({ ...prev, [field]: result.data.url }));
-            toast({ title: "تم الرفع بنجاح" });
-        }
-    } catch (err) {
-        toast({ variant: "destructive", title: "خطأ في الاتصال" });
+        const url = await uploadImage({ file, uid: user?.uid || 'admin' });
+        setFormData((prev: any) => ({ ...prev, [field]: url }));
+        toast({ title: "تم الرفع بنجاح" });
+    } catch (err: any) {
+        toast({ variant: "destructive", title: "فشل الرفع", description: err?.message || "خطأ في الاتصال" });
     } finally {
         setIsUploading(null);
         currentUploadField.current = null;
