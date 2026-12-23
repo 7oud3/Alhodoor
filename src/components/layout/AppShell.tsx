@@ -3,6 +3,7 @@
 import * as React from 'react';
 import {
   Archive,
+  Award,
   BadgeCheck,
   BarChart3,
   CalendarCheck,
@@ -62,6 +63,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'الامتحانات', href: '/exams', icon: FileText },
   { name: 'الجدول', href: '/schedule', icon: CalendarDays },
   { name: 'التقارير', href: '/reports', icon: BarChart3 },
+  { name: 'شعاراتي', href: '/badges', icon: Award },
   { name: 'الباقات', href: '/plans', icon: Crown },
   { name: 'المحفظة', href: '/wallet', icon: Coins },
   { name: 'الإعدادات', href: '/settings', icon: SettingsIcon },

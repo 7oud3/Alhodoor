@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   AppWindow,
   ArrowLeft,
+  Award,
   BarChart3,
   CalendarCheck,
   CalendarDays,
@@ -262,6 +263,7 @@ export default function Home() {
     { name: 'التقارير', desc: 'غياب ومتابعة أسبوعية', href: '/reports', icon: BarChart3 },
     { name: 'الباقات', desc: 'خطط المنصة والمساعد', href: '/plans', icon: Crown },
     { name: 'الفترة المحاسبية', desc: 'إغلاق ومراجعة الحسابات', href: '/accounting-period', icon: Clock },
+    { name: 'شعاراتي', desc: 'إنجازاتك ونقاطك', href: '/badges', icon: Award },
   ];
 
   return (
