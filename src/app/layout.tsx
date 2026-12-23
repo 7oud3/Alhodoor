@@ -15,18 +15,13 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   robots: 'index, follow',
   icons: {
-    icon: [
-      {
-        url: 'https://i.ibb.co/Nbhqk4f/36465.png',
-        href: 'https://i.ibb.co/Nbhqk4f/36465.png',
-      },
-    ],
-    apple: [
-      {
-        url: 'https://i.ibb.co/Nbhqk4f/36465.png',
-        href: 'https://i.ibb.co/Nbhqk4f/36465.png',
-      },
-    ],
+    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+    apple: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
+  },
+  openGraph: {
+    title: 'الحضور',
+    description: 'منصة المعلم المتكاملة لإدارة الطلاب والحضور والمدفوعات',
+    images: [{ url: '/favicon.svg' }],
   },
 };
 

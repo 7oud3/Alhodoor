@@ -27,8 +27,7 @@ import { useAppConfig } from "@/hooks/use-app-config";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
-import { LogIn, Loader2, Eye, EyeOff, ShieldCheck, Mail, ArrowRight } from "lucide-react";
-import Image from "next/image";
+import { LogIn, Loader2, Eye, EyeOff, ShieldCheck, Mail, ArrowRight, QrCode, BarChart3, Wallet, Sparkles, Lock } from "lucide-react";
 import { ModeToggle } from "@/components/layout/ModeToggle";
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
 
@@ -96,152 +95,137 @@ export default function Login() {
     }
   };
 
+  const features = [
+    { icon: QrCode, title: "حضور بـ QR", desc: "تسجيل حضور الطلاب في ثوانٍ" },
+    { icon: BarChart3, title: "تقارير لحظية", desc: "غياب ودرجات ومدفوعات في مكان واحد" },
+    { icon: Wallet, title: "محفظة ودفع", desc: "مصاريف الشهر توصل لحسابك مباشرة" },
+    { icon: Sparkles, title: "مساعد ذكي", desc: "تحليل طالب ورسائل أولياء أمور بالذكاء الاصطناعي" },
+  ];
+
   return (
-    <div className="relative flex items-center justify-center min-h-screen p-4 overflow-hidden">
-      <Image
-        src={config.loginBg}
-        alt="Login Background"
-        fill
-        style={{ objectFit: 'cover' }}
-        className="z-0 blur-[2px]"
-        priority
-      />
-      <div className="absolute inset-0 bg-slate-950/60 z-10" />
-      
-      <div className="absolute top-6 right-6 z-20 flex items-center gap-4">
-        <Link href="/" className="text-white/60 hover:text-white font-black text-xs uppercase tracking-widest transition-all">العودة للرئيسية</Link>
-        <ModeToggle />
-      </div>
+    <div dir="rtl" className="min-h-screen grid lg:grid-cols-[1.1fr_1fr] bg-background text-foreground">
+      {/* اللوحة البصرية */}
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden p-12 text-white bg-gradient-to-bl from-[#0a1f44] via-[#0d2b5c] to-[#123a7a]">
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-sky-400/20 blur-3xl" />
+        <div className="absolute -bottom-40 -right-24 w-[28rem] h-[28rem] rounded-full bg-indigo-500/25 blur-3xl" />
+        <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)", backgroundSize: "26px 26px" }} />
+        <div className="relative flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur">
+            <ShieldCheck className="h-6 w-6 text-sky-300" />
+          </div>
+          <div>
+            <p className="font-black text-xl leading-none">{config.appName}</p>
+            <p className="text-white/50 text-xs font-bold mt-1">إدارة ذكية لمستقبل تعليمي أفضل</p>
+          </div>
+        </div>
+        <div className="relative space-y-8">
+          <h1 className="text-5xl font-black leading-[1.15] tracking-tight">
+            يومك الدراسي كله<br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-l from-sky-300 to-indigo-300">في لوحة واحدة</span>
+          </h1>
+          <div className="grid grid-cols-2 gap-4">
+            {features.map((f) => (
+              <div key={f.title} className="rounded-3xl bg-white/[0.06] border border-white/10 backdrop-blur p-5 hover:bg-white/[0.1] transition-colors">
+                <f.icon className="h-6 w-6 text-sky-300 mb-3" />
+                <p className="font-black">{f.title}</p>
+                <p className="text-white/50 text-xs font-bold mt-1 leading-relaxed">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="relative text-white/40 text-xs font-bold flex items-center gap-2">
+          <Lock className="h-3.5 w-3.5" /> اتصال آمن ومشفّر — بيانات طلابك في أمان
+        </p>
+      </aside>
 
-      <Card className="w-full max-w-md mx-auto z-20 bg-white/5 backdrop-blur-2xl shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] rounded-[3rem] border border-white/10 text-white overflow-hidden animate-in fade-in slide-in-from-bottom-12 duration-1000">
-        <div className="bg-primary h-1.5 w-full opacity-50" />
-        <CardHeader className="text-center space-y-4 pt-10">
-          <div className="w-24 h-24 bg-white/10 rounded-[2rem] flex items-center justify-center mx-auto mb-2 border border-white/20 shadow-inner group hover:scale-110 transition-transform duration-500">
-             <ShieldCheck className="h-12 w-12 text-primary" />
+      {/* نموذج الدخول */}
+      <main className="relative flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl dark:bg-sky-400/10" />
+        <div className="absolute top-5 inset-x-5 flex items-center justify-between z-10">
+          <Link href="/" className="text-muted-foreground hover:text-foreground font-black text-xs tracking-wide transition-colors">العودة للرئيسية</Link>
+          <ModeToggle />
+        </div>
+
+        <div className="relative w-full max-w-md animate-in fade-in slide-in-from-bottom-8 duration-700">
+          <div className="lg:hidden flex flex-col items-center text-center mb-8">
+            <div className="w-16 h-16 rounded-[1.4rem] bg-gradient-to-bl from-[#0d2b5c] to-[#1d4ed8] flex items-center justify-center shadow-xl shadow-blue-900/25 mb-4">
+              <ShieldCheck className="h-8 w-8 text-sky-300" />
+            </div>
+            <p className="font-black text-2xl">{config.appName}</p>
+            <p className="text-muted-foreground text-xs font-bold mt-1">إدارة ذكية لمستقبل تعليمي أفضل</p>
           </div>
-          <div className="space-y-1">
-            <CardTitle className="text-4xl font-black tracking-tighter">دخول المعلمين</CardTitle>
-            <CardDescription className="text-white/40 font-bold">
-              لوحة التحكم لـ {config.appName}
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-6 px-8 pb-10">
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-              <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">البريد الإلكتروني</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Mail className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
-                        <Input
-                          type="email"
-                          placeholder="name@example.com"
-                          className="pr-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:bg-white/10 font-mono transition-all"
-                          {...field}
-                        />
+
+          <Card className="rounded-[2rem] border shadow-2xl shadow-slate-900/10 dark:shadow-black/40 overflow-hidden">
+            <div className="h-1.5 bg-gradient-to-l from-sky-400 via-blue-600 to-indigo-600" />
+            <CardHeader className="text-center space-y-2 pt-8">
+              <CardTitle className="text-3xl font-black tracking-tight">دخول المعلمين</CardTitle>
+              <CardDescription className="font-bold">أهلاً بعودتك إلى {config.appName}</CardDescription>
+            </CardHeader>
+            <CardContent className="px-6 sm:px-8 pb-8">
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+                  <FormField control={form.control} name="email" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-black text-xs">البريد الإلكتروني</FormLabel>
+                      <FormControl>
+                        <div className="relative">
+                          <Mail className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input type="email" autoComplete="email" placeholder="name@example.com" className="pr-11 rounded-2xl h-14 bg-muted/50 focus:bg-background transition-colors" {...field} />
+                        </div>
+                      </FormControl>
+                      <FormMessage className="text-xs font-bold" />
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="password" render={({ field }) => (
+                    <FormItem>
+                      <div className="flex justify-between items-center">
+                        <FormLabel className="font-black text-xs">كلمة المرور</FormLabel>
+                        <Link href="/forgot-password" className="text-xs font-bold text-muted-foreground hover:text-primary transition-colors">نسيت الكلمة؟</Link>
                       </div>
-                    </FormControl>
-                    <FormMessage className="text-[10px] font-bold" />
-                  </FormItem>
+                      <FormControl>
+                        <div className="relative">
+                          <Lock className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="••••••••" className="pr-11 pl-12 rounded-2xl h-14 bg-muted/50 focus:bg-background transition-colors" {...field} />
+                          <button type="button" aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} onClick={() => setShowPassword(!showPassword)} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
+                            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                          </button>
+                        </div>
+                      </FormControl>
+                      <FormMessage className="text-xs font-bold" />
+                    </FormItem>
+                  )} />
+                  <Button type="submit" disabled={isLoading} className="w-full h-14 rounded-2xl font-black gap-2 text-base bg-gradient-to-l from-blue-700 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98]">
+                    {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
+                    دخول للمنصة
+                  </Button>
+                </form>
+              </Form>
+
+              <div className="relative my-6">
+                <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+                <div className="relative flex justify-center text-[11px] font-black">
+                  <span className="bg-card px-4 text-muted-foreground">أو عبر</span>
+                </div>
+              </div>
+
+              <Button variant="outline" onClick={handleGoogleSignIn} disabled={isGoogleLoading} className="w-full h-14 rounded-2xl font-bold gap-3 hover:bg-muted transition-all active:scale-[0.98]">
+                {isGoogleLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : (
+                  <svg className="h-5 w-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z"/></svg>
                 )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <div className="flex justify-between items-center px-1">
-                        <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60">كلمة المرور</FormLabel>
-                        <Link href="/forgot-password" size="sm" className="text-[10px] text-white/30 hover:text-white transition-colors">
-                            نسيت الكلمة؟
-                        </Link>
-                    </div>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showPassword ? "text" : "password"}
-                          placeholder="••••••••"
-                          className="pl-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:bg-white/10 transition-all"
-                          {...field}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white transition-colors"
-                        >
-                          {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                        </button>
-                      </div>
-                    </FormControl>
-                    <FormMessage className="text-[10px] font-bold" />
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full h-16 rounded-[1.5rem] font-black gap-3 text-lg shadow-2xl shadow-primary/20 bg-primary hover:bg-indigo-600 transition-all active:scale-[0.98] mt-4" disabled={isLoading}>
-                 {isLoading ? (
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                  ) : (
-                    <LogIn className="h-6 w-6" />
-                  )}
-                دخول للمنصة
+                حساب جوجل الموحد
               </Button>
-            </form>
-          </Form>
 
-          <div className="relative my-8">
-            <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-white/10"></span>
-            </div>
-            <div className="relative flex justify-center text-[10px] uppercase font-black tracking-widest">
-                <span className="bg-transparent px-4 text-white/30">أو عبر</span>
-            </div>
-          </div>
-
-          <Button 
-            variant="outline" 
-            className="w-full h-16 rounded-[1.5rem] font-bold gap-3 border-white/10 bg-white/5 hover:bg-white hover:text-slate-900 transition-all active:scale-[0.98]"
-            onClick={handleGoogleSignIn}
-            disabled={isGoogleLoading}
-          >
-            {isGoogleLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-                <svg className="h-6 w-6" viewBox="0 0 24 24">
-                    <path
-                        fill="currentColor"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                    />
-                    <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                    />
-                    <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
-                    />
-                    <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z"
-                    />
-                </svg>
-            )}
-            حساب جوجل الموحد
-          </Button>
-          
-          <div className="mt-10 text-center text-xs font-bold border-t border-white/5 pt-8 flex flex-col gap-2">
-            <span className="text-white/30">ليس لديك حساب معلم حتى الآن؟</span>
-            <Link href="/signup" className="text-primary hover:text-white flex items-center justify-center gap-2 transition-all group">
-              ابدأ الآن مجاناً 
-              <ArrowRight className="h-4 w-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
+              <div className="mt-8 text-center text-sm font-bold border-t pt-6 flex flex-col gap-2">
+                <span className="text-muted-foreground">ليس لديك حساب معلم حتى الآن؟</span>
+                <Link href="/signup" className="text-primary hover:underline flex items-center justify-center gap-2 group">
+                  ابدأ الآن مجاناً
+                  <ArrowRight className="h-4 w-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </main>
     </div>
   );
 }
