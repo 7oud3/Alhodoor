@@ -114,7 +114,7 @@ export default function LandingPage() {
       <section className="sidebar-navy text-white">
         <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 sm:py-24">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-sm font-black text-sky-200">
-            <Sparkles className="h-4 w-4" /> كل المميزات مجاناً، والمدفوع مساعد بشري بس
+            <Sparkles className="h-4 w-4" /> منصة المعلم المتكاملة
           </span>
           <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-black leading-tight sm:text-6xl">
             إدارة الحضور والطلاب والمدفوعات من مكان واحد
