@@ -2,7 +2,7 @@
  * مدونة الحضور من JSON بلوجر (blog.alhodoor.site) وتتعرض داخل المنصة
  * بنفس المحتوى المكتوب لكن بـCSS المنصة، زي نظام NodeLink.
  */
-export const BLOG_BASE = 'https://alhodoor.blogspot.com';
+const BLOG_BASE = 'https://alhodoor.blogspot.com';
 
 export interface BlogEntry {
   id: string;
@@ -34,7 +34,10 @@ export function sanitizeBlogHtml(html: string): string {
     .replace(/<style[\s\S]*?<\/style>/gi, '')
     .replace(/\son\w+="[^"]*"/gi, '')
     .replace(/\son\w+='[^']*'/gi, '')
-    .replace(/href="javascript:[^"]*"/gi, 'href="#"');
+    .replace(/href="javascript:[^"]*"/gi, 'href="#"')
+    .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/p\/([^".]+)\.html"/gi, 'href="/pages/$1"')
+    .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/\d{4}\/\d{2}\/([^".]+)\.html"/gi, 'href="/blog/$1"')
+    .replace(/href="https?:\/\/alhodoor\.blogspot\.com[^"]*"/gi, 'href="/blog"');
 }
 
 function stripTags(html: string): string {
@@ -51,10 +54,10 @@ function parseFeed(data: any): BlogEntry[] {
       contentHtml.match(/<img[^>]+src="([^"]+)"/i)?.[1] ||
       null;
     return {
-      id: entry.id?.$t || alternate,
+      id: slugFromUrl(alternate),
       title: entry.title?.$t || '',
       slug: slugFromUrl(alternate),
-      url: alternate,
+      url: `/blog/${slugFromUrl(alternate)}`,
       published: entry.published?.$t || '',
       updated: entry.updated?.$t || '',
       contentHtml: sanitizeBlogHtml(contentHtml),
