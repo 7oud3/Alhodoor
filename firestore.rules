@@ -119,6 +119,10 @@ service cloud.firestore {
     // إعدادات عامة للهوية والروابط بس (اسم/شعار/روابط دعم).
     // ممنوع تخزين أي سر أو بيانات حساسة هنا لأن القراءة عامة
     // (صفحة الدخول محتاجاها قبل تسجيل الدخول).
+    // عدّاد الزيارات: الووركر بس (حساب الخدمة) يكتب ويقرأ، العملاء ممنوعين
+    match /siteStats/{id} { allow read, write: if false; }
+    match /siteVisitors/{id} { allow read, write: if false; }
+
     match /appConfig/{id} {
       allow read: if true;
       allow write: if isOwner();

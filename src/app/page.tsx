@@ -53,6 +53,27 @@ export default function LandingPage() {
 
   useEffect(() => {
     let alive = true;
+    // تسجيل زيارة حقيقية: زائر فريد كل يوم من نفس الجهاز
+    try {
+      let vid = localStorage.getItem('alhodoor-visitor-id');
+      if (!vid) {
+        vid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem('alhodoor-visitor-id', vid);
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      if (localStorage.getItem('alhodoor-visit-day') !== today) {
+        fetch(`${WORKER_BASE_URL}/visit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitorId: vid }),
+        })
+          .then((r) => r.json())
+          .then((d) => {
+            if (d?.ok) localStorage.setItem('alhodoor-visit-day', today);
+          })
+          .catch(() => {});
+      }
+    } catch {}
     fetch(`${WORKER_BASE_URL}/public-stats`)
       .then((r) => r.json())
       .then((d) => {
