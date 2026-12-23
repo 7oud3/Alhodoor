@@ -93,14 +93,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: userProfile } = useDoc<any>(userDocRef);
 
   React.useEffect(() => {
+    // الساعة تعرض الدقائق فقط؛ التحديث كل ثانية كان يعيد رسم الشل كله.
     setTime(new Date());
-    const timer = setInterval(() => setTime(new Date()), 1000);
+    const timer = setInterval(() => setTime(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
   React.useEffect(() => {
     setMoreOpen(false);
   }, [pathname]);
+
+  React.useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
 
   const isAdmin =
     !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase());
@@ -137,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const logo = (
     <span className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-2xl bg-white shadow-lg ring-1 ring-black/5">
       {config.appLogo ? (
-        <Image src={config.appLogo} alt={config.appName} fill className="object-contain p-1.5" />
+        <Image src={config.appLogo} alt={config.appName} fill sizes="44px" className="object-contain p-1.5" />
       ) : null}
     </span>
   );
@@ -260,22 +270,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="text-xl font-black tracking-tight">{config.appName}</span>
             </Link>
 
-            {/* بحث شكلي */}
-            <label className="relative hidden max-w-md flex-1 md:block">
-              <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                readOnly
-                aria-label="ابحث عن طالب، فصل، أو تقرير"
-                placeholder="ابحث عن طالب، فصل، أو تقرير…"
-                className="h-12 w-full cursor-default rounded-2xl border border-border bg-card pr-12 pl-16 text-sm font-semibold shadow-sm outline-none placeholder:text-muted-foreground"
-              />
-              <kbd
-                dir="ltr"
-                className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg border border-border bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground"
-              >
-                ⌘K
-              </kbd>
-            </label>
+            {/* اختصار للطلاب (كان بحثاً شكلياً لا يعمل) */}
+            <Link
+              href="/students"
+              className="relative hidden h-12 max-w-md flex-1 items-center rounded-2xl border border-border bg-card pr-12 pl-4 text-sm font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 md:flex"
+            >
+              <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2" />
+              ابحث عن طالب من صفحة الطلاب…
+            </Link>
 
             <div className="mr-auto flex items-center gap-2 sm:gap-3">
               <div className="hidden xl:block">

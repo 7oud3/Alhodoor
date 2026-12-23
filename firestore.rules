@@ -23,8 +23,20 @@ service cloud.firestore {
         'assignedTeacherId',
         'hasAssistantPackage',
         'assistantExpiresAt',
+        // حقول الاشتراك التي يكتبها الـ Worker بعد دفع Sha7nawy:
+        // بدون حمايتها يقدر المستخدم يفعّل باقة لنفسه من العميل.
+        'subscriptionPlan',
+        'subscriptionStatus',
+        'lastPaymentReference',
+        'lastPaymentAt',
+        'isPro',
+        'plan',
         'walletBalance',
-        'walletEarnedTotal'
+        'walletEarnedTotal',
+        'walletTotalEarned',
+        'walletCommissionTotal',
+        'totalEarned',
+        'totalCommission'
       ];
     }
 
@@ -125,14 +137,35 @@ service cloud.firestore {
         request.auth != null &&
         resource.data.teacherId == request.auth.uid
       );
+      // إنشاء مقيّد: مبلغ موجب معقول، حالة pending فقط، وحقول معروفة فقط،
+      // حتى لا يُنشأ طلب «معتمد» أو بمبلغ وهمي من العميل.
       allow create: if request.auth != null &&
-        request.resource.data.teacherId == request.auth.uid;
+        request.resource.data.teacherId == request.auth.uid &&
+        request.resource.data.keys().hasOnly(
+          ['teacherId', 'amount', 'method', 'number', 'status', 'createdAt']) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.amount is number &&
+        request.resource.data.amount > 0 &&
+        request.resource.data.amount <= 100000 &&
+        request.resource.data.method in ['vf_cash', 'or_cash', 'et_cash'] &&
+        request.resource.data.number is string &&
+        request.resource.data.number.matches('^01[0125][0-9]{8}$');
       allow update, delete: if isOwner();
     }
 
     // دفعات مصاريف الطلاب: المدرس صاحبها والإدارة يقرأوها بس.
     // الكتابة من العميل ممنوعة تماماً — الـWorker بيكتب بحساب خدمة
     // وبيتجاوز القواعد دي، وهو المصدر الوحيد الموثوق للدفعات.
+    // إيصالات اشتراكات الباقات: صاحبها والإدارة يقرأوها بس،
+    // والكتابة من العميل ممنوعة (الـ Worker بحساب خدمة فقط).
+    match /payments/{id} {
+      allow read: if isOwner() || (
+        request.auth != null &&
+        resource.data.uid == request.auth.uid
+      );
+      allow write: if false;
+    }
+
     match /feePayments/{id} {
       allow read: if isOwner() || (
         request.auth != null &&

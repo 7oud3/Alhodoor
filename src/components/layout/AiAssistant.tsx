@@ -42,7 +42,7 @@ interface Message {
 const FEATURE_ICONS: Record<AiFeature, LucideIcon> = {
   student_analysis: UserSearch,
   parent_message: MessageSquareText,
-  month_summary: CalendarRange,
+  monthly_summary: CalendarRange,
   exam_questions: FileQuestion,
   general: Sparkles,
 };
@@ -51,7 +51,7 @@ const FEATURE_EXAMPLES: Record<AiFeature, string> = {
   student_analysis:
     'طالب في الصف الأول الثانوي، حضر 18 من 24 حصة هذا الشهر، ودرجاته في آخر 3 امتحانات: 78% ثم 70% ثم 64%.',
   parent_message: 'إبلاغ ولي أمر الطالب أحمد محمد بغيابه 3 حصص متتالية دون عذر، وطلب التواصل معنا.',
-  month_summary:
+  monthly_summary:
     '24 حصة هذا الشهر، متوسط الحضور 88%، تم تحصيل 92% من المصروفات، و3 طلاب لم يسددوا بعد.',
   exam_questions: '10 أسئلة اختيار من متعدد في رياضيات الصف الثاني الثانوي عن النهايات والاتصال، بمستوى متوسط.',
   general: 'كيف أتابع الطلاب المتأخرين في دفع المصروفات هذا الشهر؟',

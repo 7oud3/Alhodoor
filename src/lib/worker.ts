@@ -6,10 +6,13 @@
  * الـ Worker هو المسؤول عن التحقق من المستخدم وصلاحياته من جهة الخادم.
  *
  * نقاط الاتصال:
- *  - POST /create   { uid, plan, number, method } -> { ok, reference, message, amount }
- *  - POST /status   { reference }                 -> { ok, status, message }
- *  - POST /ai/chat  { uid, prompt, feature }      -> { ok, reply }
- *  - POST /upload   multipart { file, uid }       -> { ok, url }
+ *  - POST /create       { uid, plan, number, method }        -> { ok, reference, message, amount }
+ *  - POST /fees/create  { teacherId, studentId, amount, … }  -> { ok, reference, message, amount }
+ *  - POST /status       { reference }                        -> { ok, status, message }
+ *  - POST /ai/chat      { uid, prompt, feature }             -> { ok, reply }
+ *  - POST /upload       multipart { file, uid }              -> { ok, url }
+ *
+ * الدفع نفسه يتم عبر بوابة Sha7nawy من جهة الـ Worker؛ الواجهة لا ترى أي مفتاح.
  */
 
 const DEFAULT_WORKER_URL = 'https://alhodoor.7oud3-me.workers.dev';
@@ -50,6 +53,90 @@ export const PAYMENT_PLANS: Record<PaymentPlan, PlanInfo> = {
   pro: { id: 'pro', name: 'الباقة الاحترافية', price: 99 },
   assistant: { id: 'assistant', name: 'باقة المساعد الشخصي', price: 100 },
 };
+
+/** كل الباقات المعروضة في صفحة /plans (المجانية للعرض فقط، لا تُدفع). */
+export type PlanId = 'free' | PaymentPlan;
+
+export interface PlanCatalogEntry {
+  id: PlanId;
+  name: string;
+  /** السعر الشهري بالجنيه المصري (للعرض فقط — المبلغ الفعلي يرجع من الـ Worker). */
+  price: number;
+  tagline: string;
+  /** مدة الاشتراك بالأيام عند الدفع (0 للمجانية). */
+  days: number;
+  features: string[];
+}
+
+export const PLAN_CATALOG: PlanCatalogEntry[] = [
+  {
+    id: 'free',
+    name: 'الباقة المجانية',
+    price: 0,
+    tagline: 'ابدأ إدارة فصولك من غير أي تكلفة',
+    days: 0,
+    features: [
+      'تسجيل الحضور والغياب لطلابك',
+      'إدارة بيانات الطلاب والمجموعات',
+      'متابعة المصروفات الأساسية',
+      'تقارير حضور بسيطة',
+    ],
+  },
+  {
+    id: 'pro',
+    name: PAYMENT_PLANS.pro.name,
+    price: PAYMENT_PLANS.pro.price,
+    tagline: 'كل أدوات المنصة المتقدمة لمدة 30 يوماً',
+    days: 30,
+    features: [
+      'كل مزايا الباقة المجانية',
+      'تقارير شهرية مفصلة لكل طالب',
+      'متابعة مالية كاملة للمصروفات والمتأخرات',
+      'إشعارات ورسائل لأولياء الأمور',
+      'مساعد ذكي لتحليل الطلاب وصياغة الرسائل',
+      'أولوية في الدعم الفني',
+    ],
+  },
+  {
+    id: 'assistant',
+    name: PAYMENT_PLANS.assistant.name,
+    price: PAYMENT_PLANS.assistant.price,
+    tagline: 'مساعد بشري يدير حسابك نيابة عنك لمدة 30 يوماً',
+    days: 30,
+    features: [
+      'مساعد مخصص لإدارة حسابك بالكامل',
+      'تسجيل بيانات الطلاب الجدد نيابة عنك',
+      'متابعة يومية للحضور والغياب بدقة',
+      'تنظيم السجلات المالية وتحصيل الرسوم',
+      'تواصل مباشر عبر واتساب على مدار الساعة',
+      'تقارير أداء شهرية مرسلة لولي الأمر',
+    ],
+  },
+];
+
+/**
+ * صفوف جدول مقارنة الباقات في /plans.
+ * القيمة: true = متاحة، false = غير متاحة، نص = وصف مختصر.
+ */
+export interface PlanComparisonRow {
+  label: string;
+  free: boolean | string;
+  pro: boolean | string;
+  assistant: boolean | string;
+}
+
+export const PLAN_COMPARISON: PlanComparisonRow[] = [
+  { label: 'تسجيل الحضور والغياب', free: true, pro: true, assistant: 'نيابة عنك' },
+  { label: 'إدارة الطلاب والمجموعات', free: true, pro: true, assistant: 'نيابة عنك' },
+  { label: 'متابعة المصروفات والمتأخرات', free: 'أساسية', pro: 'كاملة', assistant: 'تنظيم وتحصيل' },
+  { label: 'تقارير الحضور', free: 'بسيطة', pro: 'شهرية مفصلة', assistant: 'تقرير شهري لولي الأمر' },
+  { label: 'رسائل وإشعارات أولياء الأمور', free: false, pro: true, assistant: true },
+  { label: 'المساعد الذكي (تحليل ورسائل وأسئلة)', free: false, pro: true, assistant: false },
+  { label: 'مساعد بشري يدير الحساب', free: false, pro: false, assistant: true },
+  { label: 'تواصل واتساب على مدار الساعة', free: false, pro: false, assistant: true },
+  { label: 'أولوية الدعم الفني', free: false, pro: true, assistant: true },
+  { label: 'مدة الاشتراك', free: 'دائماً', pro: '30 يوماً', assistant: '30 يوماً' },
+];
 
 export interface WalletMethodInfo {
   id: WalletMethod;
@@ -153,10 +240,22 @@ interface WorkerResponse {
   [key: string]: unknown;
 }
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
+async function fetchWithTimeout(input: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function postJson<T extends WorkerResponse>(path: string, body: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${WORKER_BASE_URL}${path}`, {
+    response = await fetchWithTimeout(`${WORKER_BASE_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -298,7 +397,7 @@ export async function uploadImage(params: { file: File; uid: string }): Promise<
 
   let response: Response;
   try {
-    response = await fetch(`${WORKER_BASE_URL}/upload`, {
+    response = await fetchWithTimeout(`${WORKER_BASE_URL}/upload`, {
       method: 'POST',
       body: formData,
     });
@@ -313,6 +412,71 @@ export async function uploadImage(params: { file: File; uid: string }): Promise<
   }
 
   return data.url;
+}
+
+export interface CreateFeesPaymentResult {
+  reference: string;
+  message: string;
+  amount: number;
+}
+
+/** إنشاء طلب دفع مصاريف طالب (بوابة الأهل) عبر محفظة إلكترونية. */
+export async function createFeesPayment(params: {
+  teacherId: string;
+  studentId: string;
+  studentName?: string;
+  amount: number;
+  number: string;
+  method: WalletMethod;
+  month?: string;
+}): Promise<CreateFeesPaymentResult> {
+  if (!Number.isInteger(params.amount) || params.amount < 5 || params.amount > 10000) {
+    throw new WorkerError('مبلغ المصاريف لازم يكون رقماً صحيحاً من 5 إلى 10000 جنيه.');
+  }
+  const number = normalizeEgyptianMobile(params.number);
+  if (!number) {
+    throw new WorkerError('رقم المحفظة غير صحيح. أدخل رقم موبايل مصري مكوّناً من 11 رقماً يبدأ بـ 01.');
+  }
+  const data = await postJson<WorkerResponse & Partial<CreateFeesPaymentResult>>('/fees/create', {
+    teacherId: params.teacherId,
+    studentId: params.studentId,
+    studentName: params.studentName || undefined,
+    amount: params.amount,
+    number,
+    method: params.method,
+    month: params.month || undefined,
+  });
+  if (!data.reference) {
+    throw new WorkerError('لم يرجع الخادم رقماً مرجعياً لعملية الدفع. حاول مرة أخرى أو تواصل مع المعلم.');
+  }
+  return {
+    reference: String(data.reference),
+    message:
+      typeof data.message === 'string' && data.message
+        ? data.message
+        : 'هيوصلك طلب تأكيد سحب على محفظتك، أكّده لإتمام الدفع.',
+    amount: typeof data.amount === 'number' ? data.amount : params.amount,
+  };
+}
+
+/**
+ * تطبيع رقم واتساب لصيغة wa.me (أرقام فقط بكود الدولة، من غير + أو مسافات).
+ * يقبل 01xxxxxxxxx أو +20… أو 20… ويرجع null لو الرقم غير صالح.
+ */
+export function normalizeWhatsAppNumber(raw: string): string | null {
+  const digits = String(raw || '').replace(/[^\d]/g, '');
+  const mobile = normalizeEgyptianMobile(digits);
+  if (mobile) return `20${mobile.slice(1)}`;
+  // أرقام دولية غير مصرية: 8–15 رقماً كما هي.
+  if (/^\d{8,15}$/.test(digits) && !digits.startsWith('0')) return digits;
+  return null;
+}
+
+/** رابط واتساب جاهز، أو null لو رقم الدعم غير مضبوط/غير صالح. */
+export function whatsAppHref(phone: string, text: string): string | null {
+  const normalized = normalizeWhatsAppNumber(phone);
+  if (!normalized) return null;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
 }
 
 /** استخراج رسالة عربية قابلة للعرض من أي خطأ. */

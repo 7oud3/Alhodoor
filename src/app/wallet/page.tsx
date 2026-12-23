@@ -46,15 +46,13 @@ import {
  * محفظة المدرس.
  *
  * مصادر البيانات:
- *  - الرصيد من users/{uid}.walletBalance (ويُعرض إجمالي المكتسب والعمولة
- *    إن وُجدت الحقول walletTotalEarned / walletCommissionTotal أو بدائلها).
+ *  - الرصيد من users/{uid}.walletBalance، وإجمالي المكتسب من
+ *    walletEarnedTotal (نفس الاسم الذي يكتبه الـ Worker)، والعمولة
+ *    تُجمع من feePayments إن لم يوجد إجمالي محفوظ.
  *  - مدفوعات أولياء الأمور من مجموعة feePayments حيث teacherId == uid.
  *  - طلبات السحب في مجموعة withdrawalRequests.
  *
- * تنبيه: قواعد Firestore الحالية لا تعرّف feePayments ولا withdrawalRequests،
- * ولا تحمي حقول المحفظة في مستند المستخدم. يجب تحديث القواعد قبل الإطلاق
- * (التفاصيل في تقرير التسليم) — هذه الصفحة تتعامل مع غياب الصلاحية برسالة
- * واضحة بدل الانهيار.
+ * الصفحة تتعامل مع غياب الصلاحية برسالة واضحة بدل الانهيار.
  */
 
 interface FeePayment {
@@ -224,10 +222,17 @@ export default function WalletPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const balance = toNumber(userProfile?.walletBalance);
-  const totalEarned = toNumber(userProfile?.walletTotalEarned ?? userProfile?.totalEarned);
-  const totalCommission = toNumber(
+  // الـ Worker يكتب walletEarnedTotal؛ الأسماء الأخرى بدائل قديمة فقط.
+  const totalEarned = toNumber(
+    userProfile?.walletEarnedTotal ?? userProfile?.walletTotalEarned ?? userProfile?.totalEarned,
+  );
+  const storedCommission = toNumber(
     userProfile?.walletCommissionTotal ?? userProfile?.totalCommission,
   );
+  const totalCommission =
+    storedCommission > 0
+      ? storedCommission
+      : feePayments.reduce((sum, payment) => sum + toNumber(payment.commission), 0);
 
   const sortedFeePayments = useMemo(
     () =>
@@ -422,7 +427,12 @@ export default function WalletPage() {
                   placeholder="0"
                   value={amountInput}
                   onChange={(e) => {
-                    setAmountInput(e.target.value.replace(/[^\d.]/g, ''));
+                    setAmountInput(
+                      e.target.value
+                        .replace(/[^\d.]/g, '')
+                        .replace(/(\..*)\./g, '$1')
+                        .replace(/^(\d+\.\d{2}).*$/, '$1'),
+                    );
                     setFormError('');
                   }}
                   className="h-14 rounded-2xl bg-muted/50 border-0 pr-12 text-left font-mono text-lg font-bold"
