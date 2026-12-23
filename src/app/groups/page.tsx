@@ -15,9 +15,10 @@ import {
   UserPlus,
   Users,
   UserX,
+  Wallet,
 } from 'lucide-react';
 
-import { useAttendance, useSchedule, useStudents } from '@/hooks/use-app-data';
+import { useAttendance, usePayments, useSchedule, useStudents } from '@/hooks/use-app-data';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -52,6 +53,7 @@ interface GroupSession {
   days: string[];
   startTime: string;
   endTime: string;
+  feeCollectionDay?: number;
 }
 
 const emptyForm: Omit<GroupSession, 'id'> = {
@@ -60,12 +62,14 @@ const emptyForm: Omit<GroupSession, 'id'> = {
   days: [],
   startTime: '16:00',
   endTime: '18:00',
+  feeCollectionDay: 1,
 };
 
 export default function GroupsPage() {
   const { schedule, updateSchedule } = useSchedule();
   const { students, updateStudent } = useStudents();
   const { attendance } = useAttendance();
+  const { payments } = usePayments();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<GroupSession | null>(null);
@@ -92,7 +96,10 @@ export default function GroupsPage() {
     const absent = todayAttendance.filter(
       (a: any) => ids.has(a.studentId) && a.status === 'absent',
     ).length;
-    return { members, present, absent };
+    const month = format(new Date(), 'yyyy-MM');
+    const paidIds = new Set((payments || []).filter((p: any) => p.month === month).map((p: any) => p.studentId));
+    const unpaid = members.filter((m: any) => !paidIds.has(m.id)).length;
+    return { members, present, absent, unpaid };
   };
 
   const saveGroups = (next: GroupSession[]) => {
@@ -107,7 +114,7 @@ export default function GroupsPage() {
 
   const openEdit = (group: GroupSession) => {
     setEditing(group);
-    setForm({ name: group.name, grade: group.grade, days: group.days || [], startTime: group.startTime, endTime: group.endTime });
+    setForm({ name: group.name, grade: group.grade, days: group.days || [], startTime: group.startTime, endTime: group.endTime, feeCollectionDay: group.feeCollectionDay || 1 });
     setDialogOpen(true);
   };
 
@@ -178,7 +185,7 @@ export default function GroupsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {groups.map((group) => {
-            const { members, present, absent } = statsOf(group);
+            const { members, present, absent, unpaid } = statsOf(group);
             return (
               <Card key={group.id} className="app-card overflow-hidden">
                 <CardHeader className="pb-3">
@@ -204,6 +211,18 @@ export default function GroupsPage() {
                     <Clock className="h-4 w-4 text-primary" />
                     <span dir="ltr">{group.startTime} – {group.endTime}</span>
                   </p>
+                  {(() => {
+                    const day = group.feeCollectionDay || 1;
+                    const now = new Date();
+                    const due = now.getDate() >= day && unpaid > 0;
+                    const soon = !due && day - now.getDate() <= 3 && day >= now.getDate();
+                    return (
+                      <div className={cn('flex items-center justify-between rounded-2xl p-3 font-black', due ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : soon ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-primary/10 text-primary')}>
+                        <span className="flex items-center gap-2 text-sm"><Wallet className="h-4 w-4" /> تحصيل الرسوم: يوم {day} من كل شهر</span>
+                        <span className="text-xs">{unpaid > 0 ? `${unpaid} لم يسدد هذا الشهر` : 'الكل سدد هذا الشهر'}</span>
+                      </div>
+                    );
+                  })()}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-2xl bg-emerald-500/10 p-3 text-center">
                       <p className="flex items-center justify-center gap-1 text-2xl font-black text-emerald-600 dark:text-emerald-400">
@@ -288,6 +307,17 @@ export default function GroupsPage() {
                 <Label className="font-black">إلى الساعة</Label>
                 <Input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="h-12 rounded-xl" />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2 font-black"><Wallet className="h-4 w-4 text-primary" /> موعد تحصيل رسوم المجموعة</Label>
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-muted-foreground">يوم</span>
+                <Input type="number" min={1} max={28} value={form.feeCollectionDay || 1}
+                  onChange={(e) => setForm({ ...form, feeCollectionDay: Math.min(28, Math.max(1, Number(e.target.value) || 1)) })}
+                  className="h-12 w-24 rounded-xl text-center font-black" />
+                <span className="font-bold text-muted-foreground">من كل شهر</span>
+              </div>
+              <p className="text-xs font-semibold text-muted-foreground">المعلم يحدد الموعد لكل مجموعة لوحدها، وهيظهر تنبيه على بطاقة المجموعة قرب الموعد ومع عدد اللي لسه مسددوش.</p>
             </div>
             <Button onClick={submit} className="h-13 w-full rounded-xl py-3.5 text-base font-black">
               {editing ? 'حفظ التعديل' : 'إنشاء المجموعة'}

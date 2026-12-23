@@ -24,6 +24,7 @@ export type ScheduleSession = {
   days: string[];
   startTime: string;
   endTime: string;
+  feeCollectionDay?: number; // يوم تحصيل رسوم المجموعة من كل شهر (1-28)
 };
 
 export type WorkingSchedule = {
