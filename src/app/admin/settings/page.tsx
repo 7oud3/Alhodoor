@@ -124,6 +124,7 @@ function SettingsContent() {
           <TabsTrigger value="identity" className="rounded-xl font-black py-3 px-6">الهوية البصرية</TabsTrigger>
           <TabsTrigger value="social" className="rounded-xl font-black py-3 px-6">الروابط والدعم</TabsTrigger>
           <TabsTrigger value="policy" className="rounded-xl font-black py-3 px-6">السياسات</TabsTrigger>
+          <TabsTrigger value="finance" className="rounded-xl font-black py-3 px-6">العمولة والسحب</TabsTrigger>
         </TabsList>
 
         <TabsContent value="identity" className="space-y-6">
@@ -182,6 +183,16 @@ function SettingsContent() {
                 <CardContent className="p-8 space-y-4">
                     <div className="space-y-2"><Label>سياسة الخصوصية</Label><Input value={formData.cookiePolicyUrl} onChange={(e) => setFormData({...formData, cookiePolicyUrl: e.target.value})} className="rounded-xl h-12 font-mono" /></div>
                     <div className="space-y-2"><Label>رابط المتجر (Tech Store)</Label><Input value={formData.techStoreUrl} onChange={(e) => setFormData({...formData, techStoreUrl: e.target.value})} className="rounded-xl h-12 font-mono" /></div>
+                </CardContent>
+            </Card>
+        </TabsContent>
+        <TabsContent value="finance" className="space-y-6">
+            <Card className="rounded-[2.5rem] overflow-hidden border-0 shadow-sm">
+                <CardHeader className="bg-emerald-50 border-b"><CardTitle className="text-lg">عمولة السحب</CardTitle></CardHeader>
+                <CardContent className="p-8 space-y-4">
+                    <div className="space-y-2"><Label>نسبة عمولة السحب % (الأدمن بس اللي يحددها)</Label>
+                    <Input type="number" min={0} max={100} value={formData.withdrawalCommissionRate ?? 5} onChange={(e)=>setFormData({...formData,withdrawalCommissionRate:Math.min(100,Math.max(0,Number(e.target.value)||0))})} className="rounded-xl h-12 font-black" /></div>
+                    <p className="text-sm font-bold text-muted-foreground">العمولة مش بتظهر للمعلم ولا ولي الأمر وقت الدفع، بتظهر للمعلم وقت السحب بس وبيتخصم من المبلغ اللي هيوصله.</p>
                 </CardContent>
             </Card>
         </TabsContent>

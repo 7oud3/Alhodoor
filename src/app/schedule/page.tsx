@@ -1,13 +1,18 @@
 'use client';
 
 import ScheduleSettings from "@/components/features/attendance/ScheduleSettings";
+import { useSchedule } from "@/hooks/use-app-data";
+import Link from "next/link";
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Clock } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+const DAYS=[['Saturday','السبت'],['Sunday','الأحد'],['Monday','الاثنين'],['Tuesday','الثلاثاء'],['Wednesday','الأربعاء'],['Thursday','الخميس'],['Friday','الجمعة']];
 export default function SchedulePage() {
   const router = useRouter();
+  const { schedule } = useSchedule();
+  const sessions:any[] = schedule?.sessions || [];
 
   return (
     <div className="flex flex-col gap-8 max-w-4xl mx-auto pb-20">
@@ -33,6 +38,16 @@ export default function SchedulePage() {
         </Button>
       </div>
       
+      <div className="app-card p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3"><h3 className="text-xl font-black">جدول حصص المجموعات الأسبوعي</h3><Link href="/groups" className="font-black text-primary text-sm">إدارة المجموعات</Link></div>
+        {sessions.length===0 ? <p className="font-bold text-muted-foreground">لسه مفيش مجموعات بمواعيد. اعمل مجموعة من صفحة المجموعات وهتظهر حصصها هنا في الجدول تلقائياً.</p> : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {DAYS.map(([value,label])=>{const daySessions=sessions.filter((g:any)=>(g.days||[]).includes(value));return (
+            <div key={value} className="rounded-2xl bg-muted/50 p-4 space-y-2"><p className="font-black">{label}</p>
+            {daySessions.length===0?<p className="text-sm font-bold text-muted-foreground">لا حصص</p>:daySessions.map((g:any)=>{const t=g.dayTimes?.[value]||{startTime:g.startTime,endTime:g.endTime};return <div key={g.id} className="rounded-xl bg-background p-3 font-bold text-sm flex justify-between gap-2"><span>{g.name}</span><span dir="ltr" className="text-muted-foreground">{t.startTime} – {t.endTime}</span></div>;})}
+            </div>);})}
+        </div>)}
+      </div>
       <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
         <ScheduleSettings />
       </div>

@@ -227,13 +227,15 @@ export default function WalletPage() {
   const totalEarned = toNumber(
     userProfile?.walletEarnedTotal ?? userProfile?.walletTotalEarned ?? userProfile?.totalEarned,
   );
-  const storedCommission = toNumber(
-    userProfile?.walletCommissionTotal ?? userProfile?.totalCommission,
-  );
-  const totalCommission =
-    storedCommission > 0
-      ? storedCommission
-      : feePayments.reduce((sum, payment) => sum + toNumber(payment.commission), 0);
+  const withdrawnTotal = withdrawalRequests.filter(r=>r.status==='paid'||r.status==='approved'||r.status==='completed').reduce((s,r)=>s+toNumber(r.amount),0);
+  const monthIncome = feePayments.filter(p=>{const d=new Date(dateMillis(p.createdAt));const n=new Date();return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear();}).reduce((s,p)=>s+toNumber(p.netAmount??p.amount),0);
+  const last6 = Array.from({length:6},(_,i)=>{const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()-(5-i),1);const v=feePayments.filter(p=>{const x=new Date(dateMillis(p.createdAt));return x.getMonth()===d.getMonth()&&x.getFullYear()===d.getFullYear();}).reduce((s,p)=>s+toNumber(p.netAmount??p.amount),0);return{label:d.toLocaleDateString('ar-EG',{month:'short'}),value:v};});
+  const max6=Math.max(...last6.map(x=>x.value),1);
+  const [commissionRate,setCommissionRate]=useState(5);
+  useEffect(()=>onSnapshot(doc(firestore,'appConfig','global'),s=>{const v=Number(s.data()?.withdrawalCommissionRate);if(Number.isFinite(v)&&v>=0&&v<=100)setCommissionRate(v);},()=>{}),[firestore]);
+  const withdrawAmount=Number(amountInput)||0;
+  const withdrawFee=Math.round(withdrawAmount*commissionRate)/100;
+  const withdrawNet=Math.max(withdrawAmount-withdrawFee,0);
 
   const sortedFeePayments = useMemo(
     () =>
@@ -289,6 +291,9 @@ export default function WalletPage() {
       await addDoc(collection(firestore, 'withdrawalRequests'), {
         teacherId: user.uid,
         amount,
+        commissionRate,
+        commission: withdrawFee,
+        netAmount: withdrawNet,
         method,
         number: normalizedNumber,
         status: 'pending',
@@ -395,14 +400,18 @@ export default function WalletPage() {
           <CardContent className="p-8 space-y-3">
             <div className="flex items-center gap-3 text-slate-400 font-black">
               <Percent className="h-5 w-5 text-amber-500" />
-              إجمالي العمولة
+              دخل الشهر ده
             </div>
-            <p className="text-4xl font-black">{formatMoney(totalCommission)}</p>
-            <p className="font-bold text-slate-400">عمولة المنصة المخصومة من عمليات التحصيل.</p>
+            <p className="text-4xl font-black">{formatMoney(monthIncome)}</p>
+            <p className="font-bold text-slate-400">من {feePayments.length} عملية تحصيل، وسحبت قبل كده {formatMoney(withdrawnTotal)}.</p>
           </CardContent>
         </Card>
       </div>
 
+      <Card className="border-0 shadow-xl rounded-[2.5rem] bg-white dark:bg-slate-900"><CardContent className="p-8">
+        <p className="font-black text-lg mb-5">دخلك آخر 6 شهور</p>
+        <div className="flex items-end gap-3 h-36" dir="ltr">{last6.map(m=>(<div key={m.label} className="flex-1 flex flex-col items-center gap-2"><span className="text-xs font-black text-emerald-600">{m.value?formatMoney(m.value):''}</span><div className="w-full rounded-t-2xl bg-gradient-to-t from-emerald-600 to-emerald-400" style={{height:`${Math.max(m.value/max6*100,3)}%`}} /><span className="text-xs font-bold text-slate-400">{m.label}</span></div>))}</div>
+      </CardContent></Card>
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
         {/* طلب سحب */}
         <Card className="lg:col-span-2 border-0 shadow-2xl rounded-[2.5rem] overflow-hidden bg-white dark:bg-slate-900">
@@ -491,6 +500,12 @@ export default function WalletPage() {
               </div>
             </div>
 
+            {withdrawAmount>0 && (
+              <div className="rounded-2xl bg-amber-500/10 p-4 space-y-1 font-black text-sm">
+                <p className="flex justify-between"><span>عمولة السحب ({commissionRate}%)</span><span>{formatMoney(withdrawFee)}</span></p>
+                <p className="flex justify-between text-emerald-600"><span>هيوصلك</span><span>{formatMoney(withdrawNet)}</span></p>
+              </div>
+            )}
             {formError && <p className="text-sm font-bold text-rose-500">{formError}</p>}
 
             <Button
@@ -544,9 +559,6 @@ export default function WalletPage() {
                           {formatDate(payment.createdAt)}
                           {payment.method && WALLET_METHODS[payment.method as WalletMethod]
                             ? ` — ${WALLET_METHODS[payment.method as WalletMethod].name}`
-                            : ''}
-                          {toNumber(payment.commission) > 0
-                            ? ` — عمولة ${formatMoney(toNumber(payment.commission))}`
                             : ''}
                         </p>
                       </div>
