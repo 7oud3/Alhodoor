@@ -36,7 +36,14 @@ export function sanitizeBlogHtml(html: string): string {
     .replace(/href="javascript:[^"]*"/gi, 'href="#"')
     .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/p\/([^".]+)\.html"/gi, 'href="/pages/$1"')
     .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/\d{4}\/\d{2}\/([^".]+)\.html"/gi, 'href="/blog/$1"')
-    .replace(/href="https?:\/\/alhodoor\.blogspot\.com[^"]*"/gi, 'href="/blog"');
+    .replace(/href="https?:\/\/alhodoor\.blogspot\.com[^"]*"/gi, 'href="/blog"')
+    // شيل تنسيقات بلوجر الداخلية اللي بتلخبط اتجاه وأسطر النص العربي
+    .replace(/\sstyle="[^"]*"/gi, '')
+    .replace(/\sstyle='[^']*'/gi, '')
+    .replace(/\s(dir|align|width|height|border|face|size|color)="[^"]*"/gi, '')
+    .replace(/<\/?font[^>]*>/gi, '')
+    .replace(/<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>/gi, '')
+    .replace(/[\u200b\u200c\u200d\ufeff]/g, '');
 }
 
 function stripTags(html: string): string {
