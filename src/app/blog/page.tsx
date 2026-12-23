@@ -14,9 +14,15 @@ export default function BlogPage() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    fetchBlogPosts(20)
-      .then(setPosts)
-      .catch(() => setError(true));
+    let alive = true;
+    const load = () => fetchBlogPosts(20).then((p) => { if (alive) { setPosts(p); setError(false); } }).catch(() => { if (alive) setError(true); });
+    load();
+    // تحديث لحظي: كل 30 ثانية والصفحة ظاهرة، وفوراً عند الرجوع للتبويب
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
   }, []);
 
   return (

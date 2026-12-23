@@ -1,121 +1,77 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, ExternalLink, Calendar, Newspaper, ArrowRight } from 'lucide-react';
+import Link from 'next/link';
+import { Card, CardContent } from '@/components/ui/card';
+import { Loader2, Calendar, Newspaper, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import Image from 'next/image';
+import { fetchBlogPosts, type BlogEntry } from '@/lib/blog';
 
-interface BlogPost {
-  title: string;
-  link: string;
-  description: string;
-  pubDate: string;
-  thumbnail: string;
-}
-
+/** مقالات المدونة داخل المنصة، بتتحدث لحظياً كل دقيقة والصفحة ظاهرة. */
 export default function BlogFeed() {
-  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [posts, setPosts] = useState<BlogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const fetchRSS = async () => {
-      try {
-        // نستخدم rss2json كبروكسي لتفادي مشاكل CORS وتحويل XML إلى JSON
-        const response = await fetch(
-          `https://api.rss2json.com/v1/api.json?rss_url=https://blog.alhodoor.site/rss.xml`
-        );
-        const data = await response.json();
-        
-        if (data.status === 'ok') {
-          // نأخذ أول 9 مقالات فقط (3×3)
-          const items = data.items.slice(0, 9).map((item: any) => ({
-            title: item.title,
-            link: item.link,
-            description: item.description.replace(/<[^>]*>?/gm, '').substring(0, 100) + '...',
-            pubDate: new Date(item.pubDate).toLocaleDateString('ar-EG'),
-            thumbnail: item.thumbnail || `https://picsum.photos/seed/${Math.random()}/400/250`,
-          }));
-          setPosts(items);
-        }
-      } catch (error) {
-        console.error('Error fetching blog feed:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchRSS();
+    let alive = true;
+    const load = () => fetchBlogPosts(9)
+      .then((p) => { if (alive) setPosts(p); })
+      .catch(() => {})
+      .finally(() => { if (alive) setIsLoading(false); });
+    load();
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 gap-4">
+      <div className="flex flex-col items-center justify-center gap-4 py-20">
         <Loader2 className="h-10 w-10 animate-spin text-primary/30" />
-        <p className="text-slate-400 font-bold">جاري تحميل آخر مقالات المدونة...</p>
+        <p className="font-bold text-slate-400">جاري تحميل آخر مقالات المدونة...</p>
       </div>
     );
   }
-
   if (posts.length === 0) return null;
 
   return (
     <section className="space-y-8 animate-in fade-in duration-1000">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-indigo-500/10 rounded-2xl text-indigo-600">
-            <Newspaper className="h-6 w-6" />
-          </div>
+          <div className="rounded-2xl bg-indigo-500/10 p-3 text-indigo-600"><Newspaper className="h-6 w-6" /></div>
           <div>
             <h2 className="text-2xl font-black text-slate-800 dark:text-white">مدونة الحضور</h2>
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">آخر الأخبار والمقالات التعليمية</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-slate-400">آخر الأخبار والمقالات التعليمية</p>
           </div>
         </div>
-        <a 
-          href="https://blog.alhodoor.site" 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="group flex items-center gap-2 text-primary font-black text-sm hover:underline"
-        >
-          زيارة المدونة بالكامل
-          <ArrowRight className="h-4 w-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
-        </a>
+        <Link href="/blog" className="group flex items-center gap-2 text-sm font-black text-primary hover:underline">
+          كل المقالات <ArrowRight className="h-4 w-4 rotate-180 transition-transform group-hover:-translate-x-1" />
+        </Link>
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {posts.map((post, i) => (
-          <a 
-            key={i} 
-            href={post.link} 
-            target="_blank" 
-            rel="noopener noreferrer" 
-            className="group block"
-          >
-            <Card className="border-0 shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900 h-full flex flex-col">
-              <div className="relative aspect-video overflow-hidden">
-                <img 
-                  src={post.thumbnail} 
-                  alt={post.title} 
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" 
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                   <Badge className="bg-white/20 backdrop-blur-md text-white border-0 font-bold">قراءة المزيد</Badge>
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {posts.map((post) => (
+          <Link key={post.id} href={`/blog/${post.slug}`} className="group block">
+            <Card className="flex h-full flex-col overflow-hidden rounded-[2rem] border-0 bg-white shadow-lg transition-all duration-500 hover:-translate-y-2 hover:shadow-2xl dark:bg-slate-900">
+              {post.thumbnail && (
+                <div className="relative aspect-video overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={post.thumbnail} alt={post.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy" />
+                  <div className="absolute inset-0 flex items-end bg-gradient-to-t from-black/60 to-transparent p-4 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Badge className="border-0 bg-white/20 font-bold text-white backdrop-blur-md">قراءة المزيد</Badge>
+                  </div>
                 </div>
-              </div>
-              <CardContent className="p-6 flex-grow flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase">
-                    <Calendar className="h-3 w-3" />
-                    {post.pubDate}
+              )}
+              <CardContent className="flex flex-grow flex-col gap-3 p-6">
+                <div className="flex items-center gap-2 text-[10px] font-black uppercase text-slate-400">
+                  <Calendar className="h-3 w-3" />
+                  {post.published ? new Date(post.published).toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' }) : ''}
                 </div>
-                <h3 className="text-lg font-black text-slate-800 dark:text-white leading-tight group-hover:text-primary transition-colors line-clamp-2">
-                  {post.title}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3">
-                  {post.description}
-                </p>
+                <h3 className="line-clamp-2 text-lg font-black leading-tight text-slate-800 transition-colors group-hover:text-primary dark:text-white">{post.title}</h3>
+                <p className="line-clamp-3 flex-1 text-xs font-semibold leading-relaxed text-slate-500 dark:text-slate-400">{post.summary}…</p>
               </CardContent>
             </Card>
-          </a>
+          </Link>
         ))}
       </div>
     </section>
