@@ -61,7 +61,7 @@ export default function Login() {
         title: "تم تسجيل الدخول بنجاح",
         description: `مرحباً بك مجدداً في نظام ${config.appName}.`,
       });
-      router.push('/');
+      router.push('/dashboard');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -83,7 +83,7 @@ export default function Login() {
         title: "تم تسجيل الدخول بنجاح",
         description: `مرحباً بك في نظام ${config.appName} عبر حساب جوجل.`,
       });
-      router.push('/');
+      router.push('/dashboard');
     } catch (error: any) {
       toast({
         variant: "destructive",

@@ -36,6 +36,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { uploadImage, workerErrorMessage } from "@/lib/worker";
+import { ShieldCheck, QrCode, BarChart3, Wallet, Sparkles, Lock } from "lucide-react";
 
 const formSchema = z.object({
   displayName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل."),
@@ -75,27 +77,16 @@ export default function SignUp() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     setIsUploading(true);
-    const body = new FormData();
-    body.append('image', file);
-
     try {
-        const res = await fetch('https://api.imgbb.com/1/upload?key=d015dd34e005b5dd56d68d2fe147c267', {
-            method: 'POST',
-            body
-        });
-        const result = await res.json();
-        if (result.success) {
-            form.setValue('photoURL', result.data.url, { shouldValidate: true });
-            toast({ title: "تم رفع الصورة بنجاح" });
-        } else {
-            toast({ variant: "destructive", title: "فشل الرفع" });
-        }
+      // رفع الصور عبر Worker الحضور فقط (بوابة ملفات محمود)، مش الخدمة القديمة.
+      const url = await uploadImage({ file, uid: `signup-${Date.now()}` });
+      form.setValue('photoURL', url, { shouldValidate: true });
+      toast({ title: "تم رفع الصورة بنجاح" });
     } catch (err) {
-        toast({ variant: "destructive", title: "خطأ في الاتصال بالخادم" });
+      toast({ variant: "destructive", title: "فشل الرفع", description: workerErrorMessage(err, "حاول مرة أخرى.") });
     } finally {
-        setIsUploading(false);
+      setIsUploading(false);
     }
   };
 
@@ -125,7 +116,7 @@ export default function SignUp() {
         title: "تم إنشاء الحساب بنجاح",
         description: `مرحباً بك في نظام ${config.appName}.`,
       });
-      router.push('/');
+      router.push('/dashboard');
     } catch (error: any) {
       console.error(error);
       toast({
@@ -148,7 +139,7 @@ export default function SignUp() {
         title: "تم التسجيل بنجاح",
         description: `مرحباً بك في نظام ${config.appName} عبر جوجل.`,
       });
-      router.push('/');
+      router.push('/dashboard');
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -160,32 +151,63 @@ export default function SignUp() {
     }
   };
 
-  return (
-    <div className="relative flex items-center justify-center min-h-screen p-4 overflow-hidden">
-       <Image
-        src={config.signupBg || 'https://picsum.photos/seed/lake/1920/1080'}
-        alt="Signup Background"
-        fill
-        style={{ objectFit: 'cover' }}
-        className="z-0 blur-[2px]"
-        priority
-      />
-      <div className="absolute inset-0 bg-slate-950/70 z-10" />
-      
-      <div className="absolute top-6 right-6 z-20 flex items-center gap-4">
-        <Link href="/" className="text-white/60 hover:text-white font-black text-xs uppercase tracking-widest transition-all">الرئيسية</Link>
-        <ModeToggle />
-      </div>
+  const features = [
+    { icon: QrCode, title: "حضور بـ QR", desc: "تسجيل حضور الطلاب في ثوانٍ" },
+    { icon: BarChart3, title: "تقارير لحظية", desc: "غياب ودرجات ومدفوعات في مكان واحد" },
+    { icon: Wallet, title: "محفظة ودفع", desc: "مصاريف الشهر توصل لحسابك مباشرة" },
+    { icon: Sparkles, title: "مساعد ذكي", desc: "تحليل طالب ورسائل أولياء أمور بالذكاء الاصطناعي" },
+  ];
 
-      <Card className="w-full max-w-lg mx-auto z-20 bg-white/5 backdrop-blur-2xl shadow-[0_40px_100px_-20px_rgba(0,0,0,0.5)] rounded-[3rem] border border-white/10 text-white overflow-hidden animate-in fade-in zoom-in-95 duration-700">
-        <div className="bg-primary h-1.5 w-full opacity-50" />
+  return (
+    <div dir="rtl" className="min-h-screen grid lg:grid-cols-[1.1fr_1fr] bg-background text-foreground">
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden p-12 text-white bg-gradient-to-bl from-[#0a1f44] via-[#0d2b5c] to-[#123a7a]">
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-sky-400/20 blur-3xl" />
+        <div className="absolute -bottom-40 -right-24 w-[28rem] h-[28rem] rounded-full bg-indigo-500/25 blur-3xl" />
+        <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, #fff 1px, transparent 0)", backgroundSize: "26px 26px" }} />
+        <div className="relative flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-muted border border-white/20 flex items-center justify-center backdrop-blur">
+            <ShieldCheck className="h-6 w-6 text-sky-300" />
+          </div>
+          <div>
+            <p className="font-black text-xl leading-none">{config.appName}</p>
+            <p className="text-white/50 text-xs font-bold mt-1">إدارة ذكية لمستقبل تعليمي أفضل</p>
+          </div>
+        </div>
+        <div className="relative space-y-8">
+          <h1 className="text-5xl font-black leading-[1.15] tracking-tight">
+            ابدأ يومك الدراسي<br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-l from-sky-300 to-indigo-300">بكل المميزات مجاناً</span>
+          </h1>
+          <div className="grid grid-cols-2 gap-4">
+            {features.map((f) => (
+              <div key={f.title} className="rounded-3xl bg-white/[0.06] border border-border backdrop-blur p-5 hover:bg-white/[0.1] transition-colors">
+                <f.icon className="h-6 w-6 text-sky-300 mb-3" />
+                <p className="font-black">{f.title}</p>
+                <p className="text-white/50 text-xs font-bold mt-1 leading-relaxed">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="relative text-muted-foreground text-xs font-bold flex items-center gap-2">
+          <Lock className="h-3.5 w-3.5" /> اتصال آمن ومشفّر — بيانات طلابك في أمان
+        </p>
+      </aside>
+
+      <main className="relative flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl dark:bg-sky-400/10" />
+        <div className="absolute top-5 inset-x-5 flex items-center justify-between z-10">
+          <Link href="/" className="text-muted-foreground hover:text-foreground font-black text-xs tracking-wide transition-colors">العودة للرئيسية</Link>
+          <ModeToggle />
+        </div>
+      <Card className="relative w-full max-w-lg mx-auto rounded-[2rem] border shadow-2xl shadow-slate-900/10 dark:shadow-black/40 overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-700">
+        <div className="h-1.5 bg-gradient-to-l from-sky-400 via-blue-600 to-indigo-600" />
         <CardHeader className="text-center pb-2 pt-10 space-y-4">
-          <div className="w-24 h-24 bg-primary/20 rounded-[2.5rem] flex items-center justify-center mx-auto mb-2 border border-white/10 shadow-inner group hover:rotate-6 transition-all duration-500">
+          <div className="w-24 h-24 bg-primary/10 rounded-[2.5rem] flex items-center justify-center mx-auto mb-2 border border-border shadow-inner group hover:rotate-6 transition-all duration-500">
              <UserPlus className="h-10 w-10 text-primary" />
           </div>
           <div>
             <CardTitle className="text-4xl font-black tracking-tighter">انضم للمنظومة</CardTitle>
-            <CardDescription className="text-white/40 font-bold mt-2">
+            <CardDescription className="text-muted-foreground font-bold mt-2">
               أنشئ حسابك لتبدأ إدارة فصولك بذكاء
             </CardDescription>
           </div>
@@ -199,13 +221,13 @@ export default function SignUp() {
                     name="displayName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">الاسم الكامل</FormLabel>
+                        <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">الاسم الكامل</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <User className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                             <Input
                               placeholder="أحمد محمد..."
-                              className="pr-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:bg-white/10 transition-all"
+                              className="pr-12 rounded-2xl h-14 bg-muted/50 border-border placeholder:text-muted-foreground/60 focus:bg-muted transition-all"
                               {...field}
                             />
                           </div>
@@ -219,14 +241,14 @@ export default function SignUp() {
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">البريد الإلكتروني</FormLabel>
+                        <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">البريد الإلكتروني</FormLabel>
                         <FormControl>
                           <div className="relative">
                             <MailIcon className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                             <Input
                               type="email"
                               placeholder="name@mail.com"
-                              className="pr-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:bg-white/10 font-mono transition-all"
+                              className="pr-12 rounded-2xl h-14 bg-muted/50 border-border placeholder:text-muted-foreground/60 focus:bg-muted font-mono transition-all"
                               {...field}
                             />
                           </div>
@@ -243,10 +265,10 @@ export default function SignUp() {
                       name="countryCode"
                       render={({ field }) => (
                         <FormItem className="col-span-1">
-                          <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">الرمز</FormLabel>
+                          <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">الرمز</FormLabel>
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
-                              <SelectTrigger className="rounded-2xl h-14 bg-white/5 border-white/10 font-mono">
+                              <SelectTrigger className="rounded-2xl h-14 bg-muted/50 border-border font-mono">
                                 <SelectValue placeholder="+20" />
                               </SelectTrigger>
                             </FormControl>
@@ -265,11 +287,11 @@ export default function SignUp() {
                       name="phone"
                       render={({ field }) => (
                         <FormItem className="col-span-2">
-                          <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">رقم الهاتف (إلزامي)</FormLabel>
+                          <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">رقم الهاتف (إلزامي)</FormLabel>
                           <FormControl>
                             <div className="relative">
                                <Phone className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
-                               <Input placeholder="112147..." className="pr-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white focus:bg-white/10 font-mono" {...field} />
+                               <Input placeholder="112147..." className="pr-12 rounded-2xl h-14 bg-muted/50 border-border text-white focus:bg-muted font-mono" {...field} />
                             </div>
                           </FormControl>
                           <FormMessage className="text-[10px] font-bold" />
@@ -283,7 +305,7 @@ export default function SignUp() {
                 name="paymentTiming"
                 render={({ field }) => (
                   <FormItem className="space-y-3">
-                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1 flex items-center gap-2">
+                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1 flex items-center gap-2">
                         <Wallet className="h-3 w-3" /> موعد تحصيل الرسوم
                     </FormLabel>
                     <FormControl>
@@ -292,15 +314,15 @@ export default function SignUp() {
                         defaultValue={field.value}
                         className="grid grid-cols-3 gap-2"
                       >
-                        <div className={cn("flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all cursor-pointer", field.value === 'start' ? 'border-primary bg-primary/20' : 'border-white/10 bg-white/5 hover:bg-white/10')}>
+                        <div className={cn("flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all cursor-pointer", field.value === 'start' ? 'border-primary bg-primary/10' : 'border-border bg-muted/50 hover:bg-muted')}>
                            <RadioGroupItem value="start" id="r-start" className="sr-only" />
                            <Label htmlFor="r-start" className="text-[10px] font-black cursor-pointer">أول 5 أيام</Label>
                         </div>
-                        <div className={cn("flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all cursor-pointer", field.value === 'mid' ? 'border-primary bg-primary/20' : 'border-white/10 bg-white/5 hover:bg-white/10')}>
+                        <div className={cn("flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all cursor-pointer", field.value === 'mid' ? 'border-primary bg-primary/10' : 'border-border bg-muted/50 hover:bg-muted')}>
                            <RadioGroupItem value="mid" id="r-mid" className="sr-only" />
                            <Label htmlFor="r-mid" className="text-[10px] font-black cursor-pointer">منتصف الشهر</Label>
                         </div>
-                        <div className={cn("flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all cursor-pointer", field.value === 'end' ? 'border-primary bg-primary/20' : 'border-white/10 bg-white/5 hover:bg-white/10')}>
+                        <div className={cn("flex flex-col items-center gap-2 p-3 rounded-2xl border transition-all cursor-pointer", field.value === 'end' ? 'border-primary bg-primary/10' : 'border-border bg-muted/50 hover:bg-muted')}>
                            <RadioGroupItem value="end" id="r-end" className="sr-only" />
                            <Label htmlFor="r-end" className="text-[10px] font-black cursor-pointer">آخر الشهر</Label>
                         </div>
@@ -315,14 +337,14 @@ export default function SignUp() {
                 name="photoURL"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">الصورة الشخصية</FormLabel>
+                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">الصورة الشخصية</FormLabel>
                     <FormControl>
                       <div className="flex gap-2">
                         <div className="relative flex-grow">
                             <ImageIcon className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                             <Input
                                 placeholder="ارفع صورتك..."
-                                className="pr-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:bg-white/10 text-[10px] font-mono transition-all"
+                                className="pr-12 rounded-2xl h-14 bg-muted/50 border-border placeholder:text-muted-foreground/60 focus:bg-muted text-[10px] font-mono transition-all"
                                 {...field}
                                 readOnly
                             />
@@ -331,7 +353,7 @@ export default function SignUp() {
                         <Button 
                             type="button" 
                             variant="outline" 
-                            className={`h-14 rounded-2xl border-dashed border-white/10 bg-white/5 hover:bg-white hover:text-slate-950 gap-2 transition-all ${form.getValues('photoURL') ? 'border-emerald-500/50 text-emerald-400' : ''}`}
+                            className={`h-14 rounded-2xl border-dashed border-border bg-muted/50 hover:bg-muted gap-2 transition-all ${form.getValues('photoURL') ? 'border-emerald-500/50 text-emerald-400' : ''}`}
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isUploading}
                         >
@@ -349,19 +371,19 @@ export default function SignUp() {
                 name="password"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-white/60 px-1">كلمة المرور</FormLabel>
+                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">كلمة المرور</FormLabel>
                     <FormControl>
                       <div className="relative">
                         <Input
                           type={showPassword ? "text" : "password"}
                           placeholder="••••••••"
-                          className="pl-12 rounded-2xl h-14 bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:bg-white/10 transition-all"
+                          className="pl-12 rounded-2xl h-14 bg-muted/50 border-border placeholder:text-muted-foreground/60 focus:bg-muted transition-all"
                           {...field}
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-white transition-colors"
+                          className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                         >
                           {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                         </button>
@@ -378,15 +400,16 @@ export default function SignUp() {
             </form>
           </Form>
           
-          <div className="mt-10 text-center text-xs font-bold border-t border-white/5 pt-8 flex flex-col gap-2">
-            <span className="text-white/30">لديك حساب بالفعل؟</span>
-            <Link href="/login" className="text-primary hover:text-white flex items-center justify-center gap-2 transition-all group">
+          <div className="mt-10 text-center text-xs font-bold border-t border-border pt-8 flex flex-col gap-2">
+            <span className="text-muted-foreground">لديك حساب بالفعل؟</span>
+            <Link href="/login" className="text-primary hover:text-foreground flex items-center justify-center gap-2 transition-all group">
               سجل دخولك من هنا
               <ArrowRight className="h-4 w-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
             </Link>
           </div>
         </CardContent>
       </Card>
+      </main>
     </div>
   );
 }
