@@ -89,19 +89,12 @@ export default function AttendanceRecorder() {
 
   const activeGroupsNow = useMemo(() => {
     if (!schedule?.isActive || !schedule.sessions) return [];
-    return schedule.sessions.filter(s => 
-      s.days.includes(currentDayName) && 
-      currentTimeStr >= s.startTime && 
-      currentTimeStr <= s.endTime
-    );
+    return schedule.sessions.filter(s => { const t=(s as any).dayTimes?.[currentDayName]||s; return s.days.includes(currentDayName) && currentTimeStr >= t.startTime && currentTimeStr <= t.endTime; });
   }, [schedule, currentDayName, currentTimeStr]);
 
   const finishedGroupsToday = useMemo(() => {
     if (!schedule?.isActive || !schedule.sessions) return [];
-    return schedule.sessions.filter(s => 
-      s.days.includes(currentDayName) && 
-      currentTimeStr > s.endTime
-    );
+    return schedule.sessions.filter(s => { const t=(s as any).dayTimes?.[currentDayName]||s; return s.days.includes(currentDayName) && currentTimeStr > t.endTime; });
   }, [schedule, currentDayName, currentTimeStr]);
 
   const recordAttendance = (studentCode: string) => {
@@ -134,9 +127,8 @@ export default function AttendanceRecorder() {
             return;
         }
 
-        const isTimeOk = myGroup.days.includes(currentDayName) && 
-                         currentTimeStr >= myGroup.startTime && 
-                         currentTimeStr <= myGroup.endTime;
+        const gt = (myGroup as any).dayTimes?.[currentDayName] || myGroup;
+        const isTimeOk = myGroup.days.includes(currentDayName) && currentTimeStr >= gt.startTime && currentTimeStr <= gt.endTime;
 
         if (!isTimeOk) {
             toast({

@@ -166,14 +166,15 @@ export default function Home() {
       const dayName = DAY_NAMES[date.getDay()];
       for (const session of schedule.sessions) {
         if (!session.days?.includes(dayName)) continue;
-        if (offset === 0 && session.endTime && session.endTime <= format(now, 'HH:mm')) continue;
+        const t = (session as any).dayTimes?.[dayName] || session;
+        if (offset === 0 && t.endTime && t.endTime <= format(now, 'HH:mm')) continue;
         list.push({
           key: `${session.id}-${format(date, 'yyyy-MM-dd')}`,
           name: session.name,
           grade: session.grade,
           date,
-          startTime: session.startTime,
-          endTime: session.endTime,
+          startTime: t.startTime,
+          endTime: t.endTime,
         });
       }
     }
