@@ -2,11 +2,11 @@
 'use client';
 
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, onSnapshot, collectionGroup } from 'firebase/firestore';
+import { collection, onSnapshot, collectionGroup, doc, deleteDoc } from 'firebase/firestore';
 import { useEffect, useState, useMemo } from 'react';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Users, UserCircle, Database, Settings, BadgeCheck, ShieldCheck, Zap, Wallet } from 'lucide-react';
+import { ArrowLeft, Loader2, Users, UserCircle, Database, Settings, BadgeCheck, ShieldCheck, Zap, Wallet, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -22,6 +22,7 @@ export default function AdminPage() {
   const firestore = useFirestore();
   
   const [allStudentsCount, setAllStudentsCount] = useState(0);
+  const [deletionRequests, setDeletionRequests] = useState<any[]>([]);
   const { users, isLoading: usersLoading, toggleUserBlock, toggleUserVerify } = useAllUsers();
 
   const isAdmin = useMemo(() => 
@@ -35,7 +36,10 @@ export default function AdminPage() {
       setAllStudentsCount(snap.size);
     });
     
-    return () => unsubStudents();
+    const unsubDeletions = onSnapshot(collection(firestore, 'deletionRequests'), (snap) => {
+      setDeletionRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    });
+    return () => { unsubStudents(); unsubDeletions(); };
   }, [firestore, isAdmin, isUserLoading]);
 
   if (isUserLoading || !isAdmin) return <div className="flex justify-center items-center h-screen"><Loader2 className="animate-spin" /></div>;
@@ -76,6 +80,7 @@ export default function AdminPage() {
        <Tabs defaultValue="users" className="w-full">
             <TabsList className="bg-slate-100 p-1.5 rounded-2xl mb-8 w-full flex overflow-x-auto justify-start h-auto gap-1">
                 <TabsTrigger value="users" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">إدارة المعلمين</TabsTrigger>
+                <TabsTrigger value="deletions" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">طلبات حذف الحساب ({deletionRequests.length})</TabsTrigger>
                 <TabsTrigger value="teacher-uids" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">سجلات البيانات</TabsTrigger>
             </TabsList>
             
@@ -87,6 +92,30 @@ export default function AdminPage() {
                 </div>
             </TabsContent>
 
+
+            <TabsContent value="deletions">
+                {deletionRequests.length === 0 ? (
+                    <Card className="border-0 shadow-sm p-10 text-center rounded-3xl bg-white font-bold text-muted-foreground">مفيش طلبات حذف حساب حالياً.</Card>
+                ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {deletionRequests.map((r) => {
+                            const requestedAt = r.requestedAt?.toDate ? r.requestedAt.toDate() : null;
+                            const deleteAfter = r.deleteAfter?.toDate ? r.deleteAfter.toDate() : (requestedAt ? new Date(requestedAt.getTime() + 7*24*60*60*1000) : null);
+                            return (
+                            <Card key={r.id} className="border-0 shadow-sm rounded-3xl bg-rose-50 border border-rose-100">
+                                <CardContent className="p-6 space-y-2">
+                                    <h4 className="font-black flex items-center gap-2"><Trash2 className="h-5 w-5 text-rose-500" />{r.displayName || 'معلم'}</h4>
+                                    <p className="text-sm font-semibold text-muted-foreground" dir="ltr">{r.email || r.id}</p>
+                                    <p className="font-bold">سبب الحذف: {r.reason || 'غير مذكور'}</p>
+                                    {requestedAt && <p className="text-sm font-semibold text-muted-foreground">اتطلب: {requestedAt.toLocaleString('ar-EG')}</p>}
+                                    {deleteAfter && <p className="text-sm font-black text-rose-600">الحذف التلقائي: {deleteAfter.toLocaleString('ar-EG')} لو مسجلش دخول</p>}
+                                    <Button variant="outline" className="w-full rounded-xl font-black h-10" onClick={() => firestore && deleteDoc(doc(firestore, 'deletionRequests', r.id))}>إلغاء طلب الحذف</Button>
+                                </CardContent>
+                            </Card>);
+                        })}
+                    </div>
+                )}
+            </TabsContent>
             <TabsContent value="teacher-uids">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     {users.filter(u => !u.isAssistant).map(u => (

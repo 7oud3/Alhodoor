@@ -45,7 +45,9 @@ import {
 } from 'lucide-react';
 import { 
   updateProfile, 
-  sendPasswordResetEmail, 
+  sendPasswordResetEmail,
+  updatePassword,
+  reauthenticateWithCredential,
   signOut, 
   linkWithCredential, 
   EmailAuthProvider, 
@@ -110,6 +112,11 @@ export default function AccountManagement() {
   const [copied, setCopied] = useState(false);
   const [showLinkPasswordDialog, setShowLinkPasswordDialog] = useState(false);
   const [linkPassword, setLinkPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [customReason, setCustomReason] = useState('');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -212,6 +219,44 @@ export default function AccountManagement() {
         setIsUploading(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+
+  const handleChangePassword = async () => {
+    if (!user?.email) return;
+    if (newPassword.length < 6) { toast({ variant: 'destructive', title: 'كلمة المرور الجديدة 6 أحرف على الأقل' }); return; }
+    if (newPassword !== confirmPassword) { toast({ variant: 'destructive', title: 'كلمتا المرور غير متطابقتين' }); return; }
+    setIsChangingPassword(true);
+    try {
+      const cred = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, cred);
+      await updatePassword(user, newPassword);
+      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
+      toast({ title: 'تم تغيير كلمة المرور بنجاح' });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'تعذّر تغيير كلمة المرور', description: 'اتأكد من كلمة المرور الحالية وحاول تاني.' });
+    } finally { setIsChangingPassword(false); }
+  };
+
+  const handleRequestDeletion = async () => {
+    if (!user || !firestore) return;
+    setIsRequestingDeletion(true);
+    try {
+      const reason = selectedReason === DELETION_REASONS[DELETION_REASONS.length - 1] && customReason.trim() ? customReason.trim() : selectedReason;
+      await setDoc(doc(firestore, 'deletionRequests', user.uid), {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || '',
+        reason,
+        status: 'pending',
+        requestedAt: serverTimestamp(),
+        deleteAfter: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      });
+      toast({ title: 'تم تسجيل طلب حذف الحساب', description: 'هيتحذف تلقائياً بعد 7 أيام لو مسجلتش دخول خلالها، وتسجيل الدخول قبلها بيلغي الطلب.' });
+      await signOut(auth);
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'تعذّر تسجيل طلب الحذف' });
+    } finally { setIsRequestingDeletion(false); }
   };
 
   const handleSignOut = () => signOut(auth);
@@ -363,6 +408,72 @@ export default function AccountManagement() {
           </CardContent>
         </Card>
 
+
+        <Card className="border-0 shadow-xl rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900">
+          <CardHeader className="bg-primary/5 border-b border-primary/10">
+            <CardTitle className="text-xl flex items-center gap-2">
+              <KeyRound className="h-5 w-5 text-primary" />
+              تغيير كلمة المرور
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6 space-y-4">
+            <Input type="password" placeholder="كلمة المرور الحالية" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
+            <Input type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
+            <Input type="password" placeholder="تأكيد كلمة المرور الجديدة" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
+            <Button onClick={handleChangePassword} disabled={isChangingPassword || !currentPassword || !newPassword} className="w-full h-12 rounded-xl font-black gap-2">
+              {isChangingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+              تغيير كلمة المرور
+            </Button>
+            <Button variant="ghost" disabled={isSendingEmail} onClick={async () => { if (!user?.email) return; setIsSendingEmail(true); try { await sendPasswordResetEmail(auth, user.email); toast({ title: 'اتبعت رابط إعادة التعيين لبريدك' }); } finally { setIsSendingEmail(false); } }} className="w-full h-11 rounded-xl font-bold">
+              نسيت كلمة المرور؟ ابعت رابط إعادة تعيين
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="border-0 shadow-xl rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900 border-t-4 border-t-rose-500">
+          <CardHeader className="bg-rose-500/5 border-b border-rose-500/10">
+            <CardTitle className="text-xl flex items-center gap-2 text-rose-600">
+              <Trash2 className="h-5 w-5" />
+              حذف الحساب
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-6 space-y-4">
+            <p className="font-semibold text-muted-foreground flex items-start gap-2">
+              <Clock className="h-5 w-5 shrink-0 text-rose-500" />
+              بعد تأكيد الطلب هيتسجل خروجك، والحساب هيتحذف تلقائياً بعد 7 أيام لو مسجلتش دخول خلالها. تسجيل الدخول قبل انتهاء المهلة بيلغي طلب الحذف.
+            </p>
+            <RadioGroup value={selectedReason} onValueChange={setSelectedReason} className="space-y-2">
+              {DELETION_REASONS.map((reason) => (
+                <div key={reason} className="flex items-center gap-3 rounded-xl bg-muted/50 p-3">
+                  <RadioGroupItem value={reason} id={reason} />
+                  <Label htmlFor={reason} className="font-bold cursor-pointer">{reason}</Label>
+                </div>
+              ))}
+            </RadioGroup>
+            {selectedReason === DELETION_REASONS[DELETION_REASONS.length - 1] && (
+              <Input placeholder="اكتب سبب الحذف" value={customReason} onChange={(e) => setCustomReason(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
+            )}
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" disabled={isRequestingDeletion} className="w-full h-12 rounded-xl font-black gap-2">
+                  <Trash2 className="h-4 w-4" /> طلب حذف الحساب
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent dir="rtl" className="rounded-[2rem]">
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 text-rose-500" /> متأكد من حذف حسابك؟</AlertDialogTitle>
+                  <AlertDialogDescription className="font-semibold">
+                    هيتسجل خروجك دلوقتي، ولو مسجلتش دخول خلال 7 أيام الحساب وبياناته هيتحذفوا نهائياً.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="rounded-xl font-bold">إلغاء</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleRequestDeletion} className="rounded-xl font-black bg-rose-600 hover:bg-rose-700">تأكيد طلب الحذف</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </CardContent>
+        </Card>
         <Card className="border-0 shadow-xl rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900 border-t-4 border-t-rose-500/20">
           <CardContent className="pt-6 space-y-4">
             <Button variant="outline" onClick={handleSignOut} className="w-full h-12 rounded-xl font-bold gap-2">
