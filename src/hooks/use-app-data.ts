@@ -186,7 +186,7 @@ export function useStudents() {
   const rtdb = useDatabase();
   const { user } = useUser();
   const targetUid = useTargetUid();
-  const studentsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? query(collection(firestore, `users/${targetUid}/students`), orderBy("createdAt", "asc")) : null, [targetUid, firestore, user]);
+  const studentsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? collection(firestore, `users/${targetUid}/students`) : null, [targetUid, firestore, user]);
   const { data: students, isLoading } = useCollection<Student>(studentsQuery);
 
   const addStudent = async (studentData: any) => {
@@ -271,7 +271,7 @@ export function useExams() {
   const firestore = useFirestore();
   const { user } = useUser();
   const targetUid = useTargetUid();
-  const examsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? query(collection(firestore, `users/${targetUid}/exams`), orderBy("createdAt", "desc")) : null, [targetUid, firestore, user]);
+  const examsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? collection(firestore, `users/${targetUid}/exams`) : null, [targetUid, firestore, user]);
   const { data: exams, isLoading } = useCollection<ExamResult>(examsQuery);
 
   const addExamResult = async (examData: any) => {
