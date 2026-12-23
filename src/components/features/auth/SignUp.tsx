@@ -37,7 +37,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { uploadImage, workerErrorMessage } from "@/lib/worker";
-import { ShieldCheck, QrCode, BarChart3, Wallet, Sparkles, Lock } from "lucide-react";
+import { ShieldCheck, QrCode, BarChart3, Sparkles, Lock } from "lucide-react";
 
 const formSchema = z.object({
   displayName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل."),
