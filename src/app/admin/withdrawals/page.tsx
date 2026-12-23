@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { createNotification } from '@/lib/notifications';
 import { ArrowRight, Check, Loader2, Wallet, X } from 'lucide-react';
 
 interface Req { id: string; teacherId: string; amount: number; method: WalletMethod; number: string; status?: string; createdAt?: { seconds?: number }; }
@@ -59,6 +60,16 @@ export default function AdminWithdrawalsPage() {
       } else {
         await updateDoc(doc(firestore, 'withdrawalRequests', r.id), { status, reviewedAt: serverTimestamp(), reviewedBy: user?.email });
       }
+      void createNotification(firestore, r.teacherId, {
+        title: status === 'paid' ? 'تم إرسال فلوس السحب' : status === 'approved' ? 'تم اعتماد طلب السحب' : 'تم رفض طلب السحب',
+        body: status === 'paid'
+          ? `تم إرسال ${Number(r.amount).toLocaleString('ar-EG')} ج.م إلى محفظتك.`
+          : status === 'approved'
+            ? `طلب سحب ${Number(r.amount).toLocaleString('ar-EG')} ج.م اتعتمد وهيتبعت قريب.`
+            : `طلب سحب ${Number(r.amount).toLocaleString('ar-EG')} ج.م اترفض، تواصل مع الدعم لو محتاج تفاصيل.`,
+        type: status === 'rejected' ? 'warning' : 'withdrawal',
+        href: '/wallet',
+      });
       toast({ title: status === 'paid' ? 'تم تسجيل الإرسال وخصم الرصيد' : status === 'approved' ? 'تم اعتماد الطلب' : 'تم رفض الطلب' });
     } catch {
       toast({ variant: 'destructive', title: 'تعذّر تحديث الطلب' });

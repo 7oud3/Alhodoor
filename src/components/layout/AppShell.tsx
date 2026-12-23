@@ -5,6 +5,7 @@ import {
   Archive,
   Award,
   BadgeCheck,
+  Bell,
   BarChart3,
   CalendarCheck,
   CalendarDays,
@@ -49,6 +50,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { signOut as firebaseSignOut } from 'firebase/auth';
 import SyncIndicator from './SyncIndicator';
+import NotificationsBell from './NotificationsBell';
 import { ModeToggle } from './ModeToggle';
 import { Button } from '@/components/ui/button';
 
@@ -64,6 +66,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: 'الجدول', href: '/schedule', icon: CalendarDays },
   { name: 'التقارير', href: '/reports', icon: BarChart3 },
   { name: 'شعاراتي', href: '/badges', icon: Award },
+  { name: 'الإشعارات', href: '/notifications', icon: Bell },
   { name: 'الباقات', href: '/plans', icon: Crown },
   { name: 'المحفظة', href: '/wallet', icon: Coins },
   { name: 'الإعدادات', href: '/settings', icon: SettingsIcon },
@@ -334,6 +337,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="opacity-30">|</span>
                 <span>{time ? format(time, 'EEEE، d MMMM', { locale: ar }) : ''}</span>
               </div>
+
+              {/* جرس الإشعارات (زي NodeLink) */}
+              {user && <NotificationsBell />}
 
               {/* زر الوضع الداكن (next-themes داخل ModeToggle) */}
               <div className="rounded-2xl border border-border bg-card shadow-sm">
