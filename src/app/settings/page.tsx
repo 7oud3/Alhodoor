@@ -29,6 +29,7 @@ import {
 
 import { useUser } from '@/firebase';
 import { useAppConfig } from '@/hooks/use-app-config';
+import { useStudentIdSettings } from '@/hooks/use-app-data';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
   const { user } = useUser();
   const { config } = useAppConfig();
+  const { studentIdType, setStudentIdType } = useStudentIdSettings();
   const [showAuthDialog, setShowAuthDialog] = useState(false);
   const [online, setOnline] = useState(true);
 
@@ -179,6 +181,24 @@ export default function SettingsPage() {
             {online ? <Wifi className="h-4 w-4 text-emerald-500" /> : <WifiOff className="h-4 w-4 text-amber-500" />}
             المنصة تشتغل بدون نت: الحضور والعمليات تتسجل على جهازك وتتزامن مع السحابة أول ما النت يرجع.
           </p>
+        </CardContent>
+      </Card>
+
+
+      {/* معرفات الطلاب */}
+      <Card className="app-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-3 text-xl font-black">
+            <span className="rounded-xl bg-blue-500/10 p-2 text-blue-500"><Users className="h-5 w-5" /></span>
+            معرفات الطلاب
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="mb-4 font-semibold text-muted-foreground">اختار شكل معرف كل طالب اللي هتستخدمه في تسجيل الحضور، وتقدر تعدل معرف أي طالب من صفحة الطلاب.</p>
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-muted p-1.5">
+            <Button variant={studentIdType === 'numbers' ? 'default' : 'ghost'} onClick={() => setStudentIdType('numbers')} className="h-11 rounded-xl font-black">أرقام</Button>
+            <Button variant={studentIdType === 'symbols' ? 'default' : 'ghost'} onClick={() => setStudentIdType('symbols')} className="h-11 rounded-xl font-black">رموز</Button>
+          </div>
         </CardContent>
       </Card>
 

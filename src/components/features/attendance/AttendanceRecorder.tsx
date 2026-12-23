@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import QRCodeScanner from './QRCodeScanner';
+import { normalizeStudentCode } from '@/lib/student-code';
 import { Badge } from '@/components/ui/badge';
 
 const formSchema = z.object({
@@ -87,10 +88,12 @@ export default function AttendanceRecorder() {
   }, [schedule, currentDayName, currentTimeStr]);
 
   const recordAttendance = (studentCode: string) => {
-    let student = activeStudents.find(s => s.id === studentCode);
+    const code = normalizeStudentCode(studentCode);
+    let student = activeStudents.find(s => normalizeStudentCode(s.customCode || '') === code && code !== '')
+      || activeStudents.find(s => s.id === studentCode);
 
     if (!student) {
-      const sequentialId = parseInt(studentCode, 10);
+      const sequentialId = parseInt(code, 10);
       if (!isNaN(sequentialId) && sequentialId > 0 && sequentialId <= activeStudents.length) {
         student = activeStudents[sequentialId - 1];
       }
@@ -285,7 +288,7 @@ export default function AttendanceRecorder() {
                     <Card className="border-0 shadow-lg rounded-[2rem] overflow-hidden">
                     <CardHeader>
                         <CardTitle className="text-lg">إدخال يدوي</CardTitle>
-                        <CardDescription>أدخل الكود أو الرقم التسلسلي.</CardDescription>
+                        <CardDescription>أدخل معرف الطالب (أرقام أو رموز حسب إعدادك).</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <Form {...form}>
@@ -297,7 +300,7 @@ export default function AttendanceRecorder() {
                                 <FormItem>
                                 <FormLabel className="font-bold">كود الطالب</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="000" {...field} autoFocus className="text-center text-3xl font-black h-20 rounded-2xl bg-slate-50"/>
+                                    <Input placeholder="معرف الطالب" dir="ltr" {...field} autoFocus className="text-center text-3xl font-black h-20 rounded-2xl bg-slate-50"/>
                                 </FormControl>
                                 <FormMessage />
                                 </FormItem>
