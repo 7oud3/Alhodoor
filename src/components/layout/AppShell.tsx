@@ -179,8 +179,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           size,
         )}
       >
-        {user?.photoURL ? (
-          <Image src={user.photoURL} alt={displayName} width={44} height={44} className="h-full w-full object-cover" />
+        {userProfile?.photoURL || user?.photoURL ? (
+          // صورة البروفايل المحفوظة في Firestore أولاً، وبـ img عادية لأن
+          // رابطها على بوابة الملفات وليس ضمن نطاقات next/image المسموحة.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={userProfile?.photoURL || user?.photoURL}
+            alt={displayName}
+            className="h-full w-full object-cover object-center"
+            referrerPolicy="no-referrer"
+          />
         ) : (
           <User className="h-5 w-5" />
         )}
