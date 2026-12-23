@@ -5,10 +5,12 @@ export const dynamic = 'force-dynamic';
 /**
  * نموذج تواصل معنا زي NodeLink:
  * التوكن بيتحط في متغير بيئة على السيرفر CONTACT_TOKEN (مش في الكود ولا الواجهة).
- * من غير المتغير النموذج بيقف برسالة واضحة، وبيه الرسالة بتتسجل في
- * contactMessages وبتظهر فوراً في لوحة الأدمن ← رسائل التواصل.
+ * من غير المتغير النموذج بيقف برسالة واضحة، وبيه الرسالة بتتبعت لصندوق
+ * الرسائل الخارجي (نفس نظام NodeLink) وبتتسجل كمان في contactMessages
+ * وبتظهر فوراً في لوحة الأدمن ← رسائل التواصل.
  */
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'studio-6098024039-4334b';
+const INBOX_URL = process.env.CONTACT_API_URL || 'https://message.458665853.workers.dev/api/v1/inbox';
 const hits = new Map<string, number[]>();
 
 function clean(v: unknown, max: number) {
@@ -56,12 +58,46 @@ export async function POST(req: NextRequest) {
     source: { stringValue: 'contact-page' },
     createdAt: { timestampValue: new Date().toISOString() },
   };
-  const res = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/contactMessages`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }), cache: 'no-store' },
-  );
-  if (!res.ok) {
+  // الإرسال لصندوق الرسائل الخارجي بالتوكن (زي NodeLink)، مع Origin الموقع
+  // عشان التوكن المقيّد بالنطاق يشتغل.
+  const inboxPayload: Record<string, string> = { name, subject, message };
+  if (email) inboxPayload.email = email;
+  if (phone) inboxPayload.phone = phone;
+  let inboxOk = false;
+  try {
+    const inboxRes = await fetch(INBOX_URL, {
+      method: 'POST',
+      headers: {
+        'X-API-Key': process.env.CONTACT_TOKEN!.trim(),
+        'Content-Type': 'application/json',
+        Origin: 'https://www.alhodoor.site',
+        Referer: 'https://www.alhodoor.site/pages/contact-us',
+      },
+      body: JSON.stringify(inboxPayload),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(20000),
+    });
+    inboxOk = inboxRes.ok;
+    if (!inboxOk) console.error('contact inbox failed', inboxRes.status, await inboxRes.text().catch(() => ''));
+  } catch (e) {
+    console.error('contact inbox error', e);
+  }
+
+  // نسخة في Firestore للأدمن (حتى لو الصندوق الخارجي وقع).
+  let saved = false;
+  try {
+    const res = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/contactMessages`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }), cache: 'no-store' },
+    );
+    saved = res.ok;
+    if (!saved) console.error('contact firestore failed', res.status, await res.text().catch(() => ''));
+  } catch (e) {
+    console.error('contact firestore error', e);
+  }
+
+  if (!inboxOk && !saved) {
     return NextResponse.json({ error: 'تعذّر إرسال الرسالة دلوقتي، جرّب تاني أو كلمنا واتساب.' }, { status: 502 });
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, inbox: inboxOk });
 }
