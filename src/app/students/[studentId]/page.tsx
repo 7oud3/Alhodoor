@@ -32,7 +32,7 @@ import { useState } from 'react';
 export default function StudentProfilePage() {
   const params = useParams();
   const router = useRouter();
-  const studentId = params.studentId as string;
+  const studentId = decodeURIComponent((params.studentId as string) || '');
   const { user } = useUser();
   const { toast } = useToast();
 
@@ -43,10 +43,10 @@ export default function StudentProfilePage() {
 
   const [isSyncing, setIsSyncing] = useState(false);
 
-  const student = students.find((s) => s.id === studentId);
-  const studentAttendance = attendance.filter((a) => a.studentId === studentId);
-  const studentPayments = payments.filter((p) => p.studentId === studentId);
-  const studentExams = exams.filter((e) => e.studentId === studentId);
+  const student = students.find((s) => s.id === studentId || (s.customCode && s.customCode === studentId));
+  const studentAttendance = attendance.filter((a) => a.studentId === student?.id || a.studentId === studentId);
+  const studentPayments = payments.filter((p) => p.studentId === student?.id || p.studentId === studentId);
+  const studentExams = exams.filter((e) => e.studentId === student?.id || e.studentId === studentId);
 
   const handleShareLink = () => {
     if (!user || !student) return;
@@ -194,10 +194,10 @@ export default function StudentProfilePage() {
                         </TableHeader>
                         <TableBody>
                             {studentExams.map(exam => {
-                                const perc = Math.round((exam.score / exam.totalScore) * 100);
+                                const perc = exam.totalScore ? Math.round((exam.score / exam.totalScore) * 100) : 0;
                                 return (
                                     <TableRow key={exam.id} className="hover:bg-slate-50 transition-colors">
-                                        <TableCell className="px-6 font-bold text-slate-600">{format(new Date(exam.date), 'd MMMM yyyy', { locale: ar })}</TableCell>
+                                        <TableCell className="px-6 font-bold text-slate-600">{exam.date && !isNaN(new Date(exam.date).getTime()) ? format(new Date(exam.date), 'd MMMM yyyy', { locale: ar }) : '—'}</TableCell>
                                         <TableCell className="text-center font-black text-indigo-600">{exam.score} / {exam.totalScore}</TableCell>
                                         <TableCell className="text-center px-6">
                                             <Badge variant="outline" className={`rounded-xl ${perc >= 50 ? 'border-emerald-200 text-emerald-600' : 'border-rose-200 text-rose-600'}`}>
@@ -232,7 +232,7 @@ export default function StudentProfilePage() {
                         {studentAttendance.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((record) => (
                             <TableRow key={record.id} className="hover:bg-slate-50 border-b">
                             <TableCell className="text-right px-8 py-4 font-bold text-slate-700">
-                                {format(new Date(record.date), 'eeee, d MMMM yyyy', { locale: ar })}
+                                {record.date && !isNaN(new Date(record.date).getTime()) ? format(new Date(record.date), 'eeee, d MMMM yyyy', { locale: ar }) : '—'}
                             </TableCell>
                             <TableCell className="text-center px-8">
                                 <Badge className={`rounded-xl px-4 py-1 gap-1.5 ${record.status === 'present' ? 'bg-emerald-500' : 'bg-rose-500'}`}>
@@ -266,7 +266,7 @@ export default function StudentProfilePage() {
                         {studentPayments.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((payment) => (
                             <TableRow key={payment.id} className="hover:bg-amber-50/30 transition-colors border-b">
                             <TableCell className="text-right px-8 py-5 font-black text-slate-700">
-                                {format(parse(payment.month, 'yyyy-MM', new Date()), 'MMMM yyyy', { locale: ar })}
+                                {payment.month && /^\d{4}-\d{2}$/.test(payment.month) ? format(parse(payment.month, 'yyyy-MM', new Date()), 'MMMM yyyy', { locale: ar }) : (payment.month || '—')}
                             </TableCell>
                             <TableCell className="text-center px-8">
                                 <span className="bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-2xl font-black border border-emerald-100">{payment.amount} ج.م</span>

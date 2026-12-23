@@ -70,7 +70,7 @@ export default function StudentManagement() {
   const { studentIdType, setStudentIdType } = useStudentIdSettings();
   const { toast } = useToast();
   
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
   const [selectedStudentForQR, setSelectedStudentForQR] = useState<Student | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
 
@@ -166,9 +166,15 @@ export default function StudentManagement() {
   const activeStudents = useMemo(() => students.filter(s => !s.isArchived), [students]);
 
   const renderStudentTable = (list: Student[], emptyMessage: string = "لا يوجد طلاب هنا حالياً.") => {
-    const filtered = list.filter(student => 
-        (student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.grade.toLowerCase().includes(searchTerm.toLowerCase()) || normalizeStudentCode(student.customCode || '').includes(normalizeStudentCode(searchTerm))) &&
+    const norm = (v: string) => (v || '').toLowerCase().trim()
+        .replace(/[\u064B-\u0652\u0640]/g, '')
+        .replace(/[إأآا]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+        .replace(/\s+/g, ' ');
+    const q = norm(searchTerm);
+    const filtered = list.filter(student =>
+        (!q || norm(student.name).includes(q) || norm(student.grade).includes(q) ||
+        norm(student.parentPhone || '').includes(q) ||
+        (normalizeStudentCode(searchTerm) && normalizeStudentCode(student.customCode || '').includes(normalizeStudentCode(searchTerm)))) &&
         (!gradeFromUrl || student.grade === gradeFromUrl)
     );
 

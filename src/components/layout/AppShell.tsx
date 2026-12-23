@@ -312,13 +312,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             {/* اختصار للطلاب (كان بحثاً شكلياً لا يعمل) */}
-            <Link
-              href="/students"
-              className="relative hidden h-12 max-w-md flex-1 items-center rounded-2xl border border-border bg-card pr-12 pl-4 text-sm font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 lg:flex"
+            <form
+              className="relative hidden h-12 max-w-md flex-1 items-center lg:flex"
+              onSubmit={(e) => { e.preventDefault(); const q = new FormData(e.currentTarget).get('q'); router.push('/students' + (q ? '?q=' + encodeURIComponent(String(q)) : '')); }}
             >
-              <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2" />
-              ابحث عن طالب من صفحة الطلاب…
-            </Link>
+              <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+              <input name="q" placeholder="ابحث عن طالب بالاسم أو الكود…" className="h-12 w-full rounded-2xl border border-border bg-card pr-12 pl-4 text-sm font-semibold shadow-sm outline-none focus:ring-2 focus:ring-primary/30" />
+            </form>
 
             <div className="mr-auto flex items-center gap-2 sm:gap-3">
               <div className="hidden xl:block">
