@@ -10,7 +10,7 @@ import { Button } from "../ui/button";
 import { signOut, deleteUser } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { ADMIN_EMAILS } from "@/lib/constants";
+import { isAdminEmail } from "@/lib/constants";
 import PhoneSetupPopup from "../features/account/PhoneSetupPopup";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -80,7 +80,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   // بدون شاشة تحميل ابتدائية بطلب محمود: المحتوى يظهر مباشرة.
   if (isFinalizingDeletion) return null;
 
-  const isSuperAdmin = !!user?.email && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(user.email.toLowerCase());
+  const isSuperAdmin = isAdminEmail(user?.email) || userProfile?.role === 'admin';
 
   if (user && userProfile?.isBlocked && !isSuperAdmin) {
     return (

@@ -5,7 +5,7 @@ import { useUser, useFirestore } from '@/firebase';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState, useRef, Suspense } from 'react';
-import { ADMIN_EMAILS } from '@/lib/constants';
+import { useAdmin } from '@/hooks/use-admin';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -46,9 +46,7 @@ function SettingsContent() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const currentUploadField = useRef<string | null>(null);
 
-  const isAdmin = useMemo(() => 
-    !!user?.email && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(user.email.toLowerCase())
-  , [user]);
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     if (isUserLoading) return;

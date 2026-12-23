@@ -2,7 +2,7 @@
 'use client';
 
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, onSnapshot, collectionGroup, doc, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, collectionGroup, doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { useEffect, useState, useMemo } from 'react';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,9 @@ import { ArrowLeft, Loader2, Users, UserCircle, Database, Settings, BadgeCheck, 
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ADMIN_EMAILS } from '@/lib/constants';
+import { isSuperAdminEmail } from '@/lib/constants';
+import { useAdmin } from '@/hooks/use-admin';
+import { Input } from '@/components/ui/input';
 import Link from 'next/link';
 import { useAllUsers } from '@/hooks/use-app-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -25,9 +27,9 @@ export default function AdminPage() {
   const [deletionRequests, setDeletionRequests] = useState<any[]>([]);
   const { users, isLoading: usersLoading, toggleUserBlock, toggleUserVerify } = useAllUsers();
 
-  const isAdmin = useMemo(() => 
-    !!user?.email && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(user.email.toLowerCase())
-  , [user]);
+  const { isAdmin, isSuperAdmin } = useAdmin();
+  const [search, setSearch] = useState('');
+  const [finance, setFinance] = useState({ payments: 0, revenue: 0, withdrawalsPending: 0, attendance: 0, exams: 0 });
 
   useEffect(() => {
     if (isUserLoading || !isAdmin || !firestore) return;
@@ -39,7 +41,20 @@ export default function AdminPage() {
     const unsubDeletions = onSnapshot(collection(firestore, 'deletionRequests'), (snap) => {
       setDeletionRequests(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     });
-    return () => { unsubStudents(); unsubDeletions(); };
+    const unsubPayments = onSnapshot(collection(firestore, 'payments'), (snap) => {
+      const revenue = snap.docs.reduce((sum, d) => sum + (Number(d.data().amount) || 0), 0);
+      setFinance(f => ({ ...f, payments: snap.size, revenue }));
+    }, () => {});
+    const unsubWithdrawals = onSnapshot(collection(firestore, 'withdrawalRequests'), (snap) => {
+      setFinance(f => ({ ...f, withdrawalsPending: snap.docs.filter(d => d.data().status === 'pending').length }));
+    }, () => {});
+    const unsubAttendance = onSnapshot(collectionGroup(firestore, 'attendance'), (snap) => {
+      setFinance(f => ({ ...f, attendance: snap.size }));
+    }, () => {});
+    const unsubExams = onSnapshot(collectionGroup(firestore, 'exams'), (snap) => {
+      setFinance(f => ({ ...f, exams: snap.size }));
+    }, () => {});
+    return () => { unsubStudents(); unsubDeletions(); unsubPayments(); unsubWithdrawals(); unsubAttendance(); unsubExams(); };
   }, [firestore, isAdmin, isUserLoading]);
 
   if (isUserLoading || !isAdmin) return <div className="flex justify-center items-center h-screen"><Loader2 className="animate-spin" /></div>;
@@ -75,6 +90,23 @@ export default function AdminPage() {
         <StatCard label="المعلمين" value={users.filter(u => !u.isAssistant).length} icon={UserCircle} color="text-purple-500" bg="bg-purple-50" />
         <StatCard label="حسابات موثقة" value={verifiedCount} icon={BadgeCheck} color="text-emerald-500" bg="bg-emerald-50" />
         <StatCard label="إجمالي الطلاب" value={allStudentsCount} icon={Users} color="text-blue-500" bg="bg-blue-50" />
+        <StatCard label="الأدمن" value={users.filter(u => u.role === 'admin' || isSuperAdminEmail(u.email)).length} icon={ShieldCheck} color="text-amber-500" bg="bg-amber-50" />
+        <StatCard label="إيرادات الاشتراكات (ج.م)" value={finance.revenue} icon={Wallet} color="text-emerald-500" bg="bg-emerald-50" />
+        <StatCard label="سحب معلّق" value={finance.withdrawalsPending} icon={Wallet} color="text-rose-500" bg="bg-rose-50" />
+        <StatCard label="سجلات حضور" value={finance.attendance} icon={Database} color="text-indigo-500" bg="bg-indigo-50" />
+        <StatCard label="امتحانات" value={finance.exams} icon={Zap} color="text-orange-500" bg="bg-orange-50" />
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          ['/admin/withdrawals', 'طلبات السحب'], ['/admin/settings', 'إعدادات المنصة'],
+          ['/admin/messages', 'رسائل التواصل'], ['/admin/blog', 'المدونة'],
+          ['/admin/ads', 'الإعلانات'], ['/admin/promo', 'أكواد الخصم'],
+        ].map(([href, label]) => (
+          <Button key={href} variant="outline" asChild className="rounded-2xl font-black h-12 border-primary/20">
+            <Link href={href}>{label}</Link>
+          </Button>
+        ))}
       </div>
 
        <Tabs defaultValue="users" className="w-full">
@@ -85,9 +117,12 @@ export default function AdminPage() {
             </TabsList>
             
             <TabsContent value="users">
+                <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="ابحث بالاسم أو الإيميل..." className="mb-4 rounded-2xl h-12 font-bold bg-white" />
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {users.filter(u => !u.isAssistant).map((u) => (
-                        <UserCard key={u.id} user={u} toggleBlock={toggleUserBlock} toggleVerify={toggleUserVerify} />
+                    {users.filter(u => !search || (u.displayName || '').includes(search) || (u.email || '').toLowerCase().includes(search.toLowerCase())).map((u) => (
+                        <UserCard key={u.id} user={u} toggleBlock={toggleUserBlock} toggleVerify={toggleUserVerify}
+                          isSuperAdmin={isSuperAdmin}
+                          toggleRole={() => firestore && updateDoc(doc(firestore, 'users', u.id), { role: u.role === 'admin' ? 'user' : 'admin' })} />
                     ))}
                 </div>
             </TabsContent>
@@ -151,7 +186,8 @@ function StatCard({ label, value, icon: Icon, color, bg }: any) {
     );
 }
 
-function UserCard({ user, toggleBlock, toggleVerify }: any) {
+function UserCard({ user, toggleBlock, toggleVerify, isSuperAdmin, toggleRole }: any) {
+    const isMainAdmin = isSuperAdminEmail(user.email);
     return (
         <Card className={`border-0 shadow-sm rounded-3xl ${user.isBlocked ? 'bg-rose-50 border border-rose-100' : 'bg-white'}`}>
             <CardContent className="p-6 flex flex-col items-center gap-4 text-center">
@@ -166,13 +202,21 @@ function UserCard({ user, toggleBlock, toggleVerify }: any) {
                 <h4 className="font-black text-slate-800 truncate">{user.displayName}</h4>
                 <p className="text-[10px] text-muted-foreground truncate font-medium">{user.email}</p>
                 </div>
+                {(isMainAdmin || user.role === 'admin') && (
+                  <Badge className="rounded-full font-black">{isMainAdmin ? 'الأدمن الرئيسي' : 'أدمن'}</Badge>
+                )}
                 <div className="flex flex-col gap-2 w-full pt-2 border-t border-dashed">
+                {isSuperAdmin && !isMainAdmin && (
+                  <Button variant="outline" onClick={toggleRole} className="w-full rounded-xl font-black h-9 text-[10px] border-amber-300">
+                    {user.role === 'admin' ? 'تنزيل لمستخدم' : 'ترقية لأدمن'}
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => toggleVerify(user.id, !!user.isVerified)} className="w-full rounded-xl font-black h-9 text-[10px]">
                     {user.isVerified ? "إلغاء التوثيق" : "توثيق الحساب"}
                 </Button>
-                <Button variant="outline" onClick={() => toggleBlock(user.id, !!user.isBlocked)} className="w-full rounded-xl font-black h-9 text-[10px]">
+                {!isMainAdmin && <Button variant="outline" onClick={() => toggleBlock(user.id, !!user.isBlocked)} className="w-full rounded-xl font-black h-9 text-[10px]">
                     {user.isBlocked ? "إلغاء الحظر" : "حظر المستخدم"}
-                </Button>
+                </Button>}
                 </div>
             </CardContent>
         </Card>
