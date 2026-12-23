@@ -56,6 +56,7 @@ type NavItem = { name: string; href: string; icon: React.ElementType };
 const NAV_ITEMS: NavItem[] = [
   { name: 'لوحة التحكم', href: '/dashboard', icon: LayoutGrid },
   { name: 'الطلاب', href: '/students', icon: Users },
+  { name: 'المجموعات', href: '/groups', icon: Users },
   { name: 'الحضور', href: '/attendance', icon: ClipboardList },
   { name: 'المدفوعات', href: '/payments', icon: Wallet },
   { name: 'الامتحانات', href: '/exams', icon: FileText },
@@ -70,6 +71,7 @@ const MOBILE_ITEMS: NavItem[] = [
   { name: 'لوحة التحكم', href: '/dashboard', icon: HomeIcon },
   { name: 'الحضور', href: '/attendance', icon: CalendarCheck },
   { name: 'الطلاب', href: '/students', icon: Users },
+  { name: 'المجموعات', href: '/groups', icon: Users },
   { name: 'المدفوعات', href: '/payments', icon: Wallet },
 ];
 
