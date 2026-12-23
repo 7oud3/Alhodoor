@@ -46,7 +46,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <link rel="icon" href="https://i.ibb.co/Nbhqk4f/36465.png?v=2" />
@@ -55,7 +55,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="الحضور" />
-        <meta name="theme-color" content="#4F46E5" />
+        <meta name="theme-color" content="#071B4A" />
         
         <meta name="yandex-verification" content="0faaccb6c44771f0" />
         {/* التحديث الجديد لمعرف جوجل لضمان عدم الحظر */}
@@ -91,7 +91,7 @@ export default function RootLayout({
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
-          enableSystem={false}
+          enableSystem
           disableTransitionOnChange
         >
           <FirebaseClientProvider>

@@ -27,7 +27,7 @@ import { ar } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { useAppConfig } from '@/hooks/use-app-config';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 
@@ -39,6 +39,44 @@ export default function ParentPortalPage() {
   const { config } = useAppConfig();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+
+  // دفع المصاريف أونلاين (محافظ مصرية عبر Worker الحضور).
+  // الرابط الخاص بكل طالب هو نفس مسار الصفحة: /p/{teacherId}/{studentId}
+  const [feeAmount, setFeeAmount] = useState('');
+  const [feeMonth, setFeeMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [feeMethod, setFeeMethod] = useState('vf_cash');
+  const [feeNumber, setFeeNumber] = useState('');
+  const [feeState, setFeeState] = useState<'idle' | 'creating' | 'pending' | 'success' | 'rejected' | 'timeout' | 'error'>('idle');
+  const [feeMessage, setFeeMessage] = useState('');
+  const [feeReference, setFeeReference] = useState('');
+  const feePrefilledRef = useRef(false);
+  const feePollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // تعبئة مبلغ الشهر والشهر مرة واحدة من بيانات الطالب إن وجدت.
+  useEffect(() => {
+    if (!data || feePrefilledRef.current) return;
+    feePrefilledRef.current = true;
+    const knownAmount =
+      data.info?.monthlyFee ?? data.info?.feeAmount ??
+      data.monthlyFee ?? data.feeAmount ??
+      data.payments?.[0]?.amount;
+    if (knownAmount != null && Number(knownAmount) > 0) {
+      setFeeAmount(String(Math.round(Number(knownAmount))));
+    }
+    if (data.outstandingMonths?.length > 0) {
+      setFeeMonth(data.outstandingMonths[0]);
+    }
+  }, [data]);
+
+  // إيقاف متابعة حالة الدفع عند مغادرة الصفحة.
+  useEffect(() => {
+    return () => {
+      if (feePollTimerRef.current) clearTimeout(feePollTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!database || !teacherId || !studentId) return;
@@ -68,6 +106,84 @@ export default function ParentPortalPage() {
 
     return { rate, present: presentCount, absent: totalCount - presentCount, status };
   }, [data]);
+
+  const pollFeeStatus = (reference: string, attempt: number) => {
+    // متابعة الحالة كل 4 ثواني لحد 3 دقائق تقريباً.
+    if (attempt > 45) {
+      setFeeState('timeout');
+      setFeeMessage('لسه ما وصلناش تأكيد نهائي. لو أكّدت الدفع من محفظتك واتخصم المبلغ، ما تدفعش تاني وتواصل مع المعلم برقم العملية اللي تحت.');
+      return;
+    }
+    feePollTimerRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch('https://alhodoor.7oud3-me.workers.dev/status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reference }),
+        });
+        const result = await res.json().catch(() => null);
+        if (result?.status === 'completed') {
+          setFeeState('success');
+          setFeeMessage('تم دفع المصاريف بنجاح. احتفظ برقم العملية، والمعلم هيأكّد الاستلام في سجل الطالب.');
+          return;
+        }
+        if (result?.status === 'rejected') {
+          setFeeState('rejected');
+          setFeeMessage(result.message || 'العملية اترفضت من المحفظة، جرّب الدفع من جديد.');
+          return;
+        }
+      } catch {
+        // خطأ شبكة مؤقت: نكمل المتابعة.
+      }
+      pollFeeStatus(reference, attempt + 1);
+    }, 4000);
+  };
+
+  const handlePayFees = async () => {
+    const amount = Number(feeAmount);
+    const number = feeNumber.replace(/[\s-]/g, '');
+    if (!Number.isInteger(amount) || amount < 5 || amount > 10000) {
+      setFeeState('error');
+      setFeeMessage('مبلغ المصاريف لازم يكون رقم صحيح من 5 لـ10000 جنيه.');
+      return;
+    }
+    if (!/^01[0125]\d{8}$/.test(number)) {
+      setFeeState('error');
+      setFeeMessage('رقم المحفظة لازم يكون 11 رقم ويبدأ بـ010 أو 011 أو 012 أو 015.');
+      return;
+    }
+    setFeeState('creating');
+    setFeeMessage('');
+    setFeeReference('');
+    try {
+      const res = await fetch('https://alhodoor.7oud3-me.workers.dev/fees/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          teacherId,
+          studentId,
+          studentName: data?.info?.name || undefined,
+          amount,
+          number,
+          method: feeMethod,
+          month: feeMonth || undefined,
+        }),
+      });
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.ok || !result?.reference) {
+        setFeeState('error');
+        setFeeMessage(result?.error || 'تعذّر إنشاء عملية الدفع، جرّب تاني.');
+        return;
+      }
+      setFeeReference(result.reference);
+      setFeeState('pending');
+      setFeeMessage(result.message || 'هيوصلك طلب تأكيد سحب على محفظتك، أكّده لإتمام الدفع وبعدين استنى هنا لحد ما تظهر نتيجة العملية.');
+      pollFeeStatus(result.reference, 1);
+    } catch {
+      setFeeState('error');
+      setFeeMessage('تعذّر الاتصال بخدمة الدفع، اتأكد من الإنترنت وجرّب تاني.');
+    }
+  };
 
   if (loading) {
     return (
@@ -147,6 +263,111 @@ export default function ParentPortalPage() {
                 </CardContent>
             </Card>
         )}
+
+        {/* قسم دفع المصاريف أونلاين */}
+        <Card className="border-0 shadow-xl rounded-[2.5rem] bg-white overflow-hidden">
+          <CardHeader className="p-8 border-b bg-emerald-50/50">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-emerald-500 text-white rounded-xl shadow-lg">
+                <Wallet className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-xl font-black text-slate-800">دفع المصاريف أونلاين</CardTitle>
+                <p className="text-xs font-bold text-slate-400 mt-1">ادفع مصاريف الشهر من محفظتك (فودافون / أورنج / اتصالات كاش) من غير ما تروح للمعلم.</p>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-8 space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label htmlFor="fee-amount" className="text-xs font-black text-slate-500">مبلغ الشهر (جنيه)</label>
+                <input
+                  id="fee-amount"
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={10000}
+                  step={1}
+                  value={feeAmount}
+                  onChange={(e) => setFeeAmount(e.target.value)}
+                  placeholder="مثال: 200"
+                  disabled={feeState === 'creating' || feeState === 'pending'}
+                  className="w-full h-12 rounded-2xl border border-slate-200 bg-slate-50 px-4 font-black text-slate-800 outline-none focus:border-emerald-400 focus:bg-white disabled:opacity-60"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="fee-month" className="text-xs font-black text-slate-500">الشهر</label>
+                <input
+                  id="fee-month"
+                  type="month"
+                  value={feeMonth}
+                  onChange={(e) => setFeeMonth(e.target.value)}
+                  disabled={feeState === 'creating' || feeState === 'pending'}
+                  className="w-full h-12 rounded-2xl border border-slate-200 bg-slate-50 px-4 font-black text-slate-800 outline-none focus:border-emerald-400 focus:bg-white disabled:opacity-60"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="fee-method" className="text-xs font-black text-slate-500">المحفظة</label>
+                <select
+                  id="fee-method"
+                  value={feeMethod}
+                  onChange={(e) => setFeeMethod(e.target.value)}
+                  disabled={feeState === 'creating' || feeState === 'pending'}
+                  className="w-full h-12 rounded-2xl border border-slate-200 bg-slate-50 px-4 font-black text-slate-800 outline-none focus:border-emerald-400 focus:bg-white disabled:opacity-60"
+                >
+                  <option value="vf_cash">فودافون كاش</option>
+                  <option value="or_cash">أورنج كاش</option>
+                  <option value="et_cash">اتصالات كاش</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="fee-number" className="text-xs font-black text-slate-500">رقم المحفظة</label>
+                <input
+                  id="fee-number"
+                  type="tel"
+                  inputMode="tel"
+                  dir="ltr"
+                  value={feeNumber}
+                  onChange={(e) => setFeeNumber(e.target.value)}
+                  placeholder="01xxxxxxxxx"
+                  disabled={feeState === 'creating' || feeState === 'pending'}
+                  className="w-full h-12 rounded-2xl border border-slate-200 bg-slate-50 px-4 font-black text-slate-800 text-left outline-none focus:border-emerald-400 focus:bg-white disabled:opacity-60"
+                />
+              </div>
+            </div>
+
+            <Button
+              onClick={handlePayFees}
+              disabled={feeState === 'creating' || feeState === 'pending' || feeState === 'success'}
+              className="w-full h-14 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-base gap-2 disabled:opacity-70"
+            >
+              {(feeState === 'creating' || feeState === 'pending') && <Loader2 className="h-5 w-5 animate-spin" />}
+              {feeState === 'creating' ? 'جاري إنشاء عملية الدفع...' :
+               feeState === 'pending' ? 'في انتظار تأكيدك من المحفظة...' :
+               feeState === 'success' ? 'تم الدفع بنجاح' :
+               'ادفع المصاريف'}
+            </Button>
+
+            {feeMessage && (
+              <div className={`flex items-start gap-3 p-4 rounded-2xl border font-bold text-sm leading-relaxed ${
+                feeState === 'success' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' :
+                feeState === 'pending' ? 'bg-amber-50 border-amber-100 text-amber-700' :
+                'bg-rose-50 border-rose-100 text-rose-700'
+              }`}>
+                {feeState === 'success' ? <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" /> :
+                 feeState === 'pending' ? <Clock className="h-5 w-5 shrink-0 mt-0.5" /> :
+                 <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />}
+                <span>{feeMessage}</span>
+              </div>
+            )}
+
+            {feeReference && (
+              <p className="text-center text-[11px] font-bold text-slate-400">
+                رقم العملية: <span dir="ltr" className="font-black text-slate-600">{feeReference}</span>
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <Card className="border-0 shadow-xl rounded-[2.5rem] bg-indigo-600 text-white overflow-hidden relative group">
