@@ -9,7 +9,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Crown,
   Loader2,
   MessageCircle,
   Minus,
@@ -57,7 +56,6 @@ const POLL_TIMEOUT_MS = 10 * 60 * 1000;
 
 const PLAN_ICONS: Record<PlanId, LucideIcon> = {
   free: Sparkles,
-  pro: Crown,
   assistant: UserCheck,
 };
 
@@ -69,7 +67,7 @@ interface UserProfile {
   hasAssistantPackage?: boolean;
   assistantExpiresAt?: unknown;
   /** حقول قديمة محتملة قبل توحيد أسماء الاشتراك. */
-  isPro?: boolean;
+  isFree?: boolean;
   plan?: string;
 }
 
@@ -93,7 +91,7 @@ function toDate(value: unknown): Date | null {
 /**
  * الباقة الحالية الفعلية من مستند المستخدم.
  * الـ Worker يكتب subscriptionPlan + assistantExpiresAt عند التفعيل،
- * فلا نعتمد على isPro/plan وحدهما، والاشتراك المنتهي يُعامل كمجاني.
+ * فلا نعتمد على isFree/plan وحدهما، والاشتراك المنتهي يُعامل كمجاني.
  */
 function currentPlanOf(profile: UserProfile | null | undefined): {
   plan: PlanId;
@@ -102,13 +100,9 @@ function currentPlanOf(profile: UserProfile | null | undefined): {
 } {
   const expiresAt = toDate(profile?.assistantExpiresAt);
   const declared: PaymentPlan | null =
-    profile?.subscriptionPlan === 'pro' || profile?.subscriptionPlan === 'assistant'
-      ? profile.subscriptionPlan
-      : profile?.hasAssistantPackage
-        ? 'assistant'
-        : profile?.isPro || profile?.plan === 'pro'
-          ? 'pro'
-          : null;
+    profile?.subscriptionPlan === 'assistant' || profile?.hasAssistantPackage
+      ? 'assistant'
+      : null;
   if (!declared) return { plan: 'free', expiresAt, expiredPlan: null };
   if (profile?.subscriptionStatus && profile.subscriptionStatus !== 'active') {
     return { plan: 'free', expiresAt, expiredPlan: declared };
@@ -162,7 +156,7 @@ export default function PlansPage() {
   const { data: userProfile } = useDoc<UserProfile>(userRef);
 
   const [step, setStep] = useState<Step>('choose');
-  const [selectedPlan, setSelectedPlan] = useState<PaymentPlan>('pro');
+  const [selectedPlan, setSelectedPlan] = useState<PaymentPlan>('assistant');
   const [method, setMethod] = useState<WalletMethod>('vf_cash');
   const [number, setNumber] = useState('');
   const [numberError, setNumberError] = useState('');
@@ -362,9 +356,9 @@ export default function PlansPage() {
             <PageHeaderTitle className="text-3xl font-black">باقات الاشتراك</PageHeaderTitle>
           </div>
           <PageHeaderDescription>
-            ثلاث باقات واضحة: مجانية للبداية، احترافية بـ99 ج.م، ومساعد شخصي بـ100 ج.م — كل اشتراك
-            مدفوع لمدة 30 يوماً، والدفع من محفظتك الإلكترونية عبر Sha7nawy والتفعيل تلقائي بعد
-            التأكيد.
+            باقتان واضحتان: المجانية فيها تحكم كامل وكل مميزات المنصة، والمدفوعة بـ100 ج.م
+            تضيف مساعداً بشرياً يدير معاك لمدة 30 يوماً — والدفع من محفظتك الإلكترونية عبر
+            Sha7nawy والتفعيل تلقائي بعد التأكيد.
           </PageHeaderDescription>
         </PageHeader>
         <Button
@@ -384,29 +378,29 @@ export default function PlansPage() {
         >
           انتهى اشتراكك في {PAYMENT_PLANS[expiredPlan].name}
           {expiresAt ? ` بتاريخ ${formatDate(expiresAt)}` : ''}، وحسابك الآن على الباقة المجانية.
-          جدّد من الأسفل لاستعادة المزايا.
+          جدّد من الأسفل لو عايز المساعد البشري يكمل معاك، ومميزات المنصة كلها لسه متاحة مجاناً.
         </div>
       )}
 
       {step === 'choose' && (
         <>
-          <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
             {PLAN_CATALOG.map((plan) => {
               const Icon = PLAN_ICONS[plan.id];
               const isCurrent = currentPlan === plan.id;
-              const isPro = plan.id === 'pro';
+              const isFree = plan.id === 'free';
               const isAssistant = plan.id === 'assistant';
               return (
                 <Card
                   key={plan.id}
                   className={cn(
                     'relative flex flex-col overflow-hidden rounded-[2rem] bg-card text-card-foreground shadow-xl sm:rounded-[2.5rem]',
-                    isPro && 'border-2 border-primary shadow-2xl ring-4 ring-primary/10',
+                    isFree && 'border-2 border-primary shadow-2xl ring-4 ring-primary/10',
                     isAssistant && 'border-2 border-emerald-500/60 shadow-2xl',
                     plan.id === 'free' && 'border border-border',
                   )}
                 >
-                  {isPro && (
+                  {isFree && (
                     <Badge className="absolute left-5 top-5 rounded-lg bg-yellow-400 px-3 py-1 font-black text-slate-900">
                       الأكثر اختياراً
                     </Badge>
@@ -414,7 +408,7 @@ export default function PlansPage() {
                   <CardHeader
                     className={cn(
                       'p-6 pb-4 sm:p-8',
-                      isPro && 'bg-primary/5',
+                      isFree && 'bg-primary/5',
                       isAssistant && 'bg-emerald-500/5',
                     )}
                   >
@@ -422,7 +416,7 @@ export default function PlansPage() {
                       className={cn(
                         'mb-4 flex h-14 w-14 items-center justify-center rounded-2xl',
                         plan.id === 'free' && 'bg-muted text-muted-foreground',
-                        isPro && 'bg-primary text-primary-foreground shadow-xl shadow-primary/20',
+                        isFree && 'bg-primary text-primary-foreground shadow-xl shadow-primary/20',
                         isAssistant && 'bg-emerald-500 text-white shadow-xl shadow-emerald-500/20',
                       )}
                     >
@@ -431,7 +425,7 @@ export default function PlansPage() {
                     <CardTitle
                       className={cn(
                         'text-xl font-black',
-                        isPro && 'text-primary',
+                        isFree && 'text-primary',
                         isAssistant && 'text-emerald-700 dark:text-emerald-400',
                       )}
                     >
@@ -459,7 +453,7 @@ export default function PlansPage() {
                             className={cn(
                               'mt-0.5 h-5 w-5 shrink-0',
                               plan.id === 'free' && 'text-muted-foreground',
-                              isPro && 'text-primary',
+                              isFree && 'text-primary',
                               isAssistant && 'text-emerald-500',
                             )}
                           />
@@ -483,7 +477,7 @@ export default function PlansPage() {
                         }}
                         className={cn(
                           'mt-8 h-14 w-full rounded-2xl text-lg font-black',
-                          isPro && 'shadow-lg shadow-primary/20',
+                          isFree && 'shadow-lg shadow-primary/20',
                           isAssistant &&
                             'bg-emerald-600 shadow-lg shadow-emerald-600/20 hover:bg-emerald-700',
                         )}
@@ -507,14 +501,14 @@ export default function PlansPage() {
                 مقارنة الباقات
               </h2>
               <p className="font-semibold text-muted-foreground">
-                الفرق الأساسي: الاحترافية تفتح أدوات المنصة المتقدمة والمساعد الذكي، وباقة المساعد
-                تضيف شخصاً يدير حسابك نيابة عنك.
+                الفرق الأساسي: المجانية فيها كل المميزات والتحكم الكامل، والمدفوعة تضيف مساعداً
+                بشرياً يدير معاك.
               </p>
             </div>
             <div className="overflow-x-auto rounded-[2rem] border border-border bg-card text-card-foreground shadow-xl">
               <table className="w-full min-w-[620px] border-collapse text-center">
                 <caption className="sr-only">
-                  مقارنة مزايا الباقات المجانية والاحترافية والمساعد الشخصي
+                  مقارنة مزايا الباقة المجانية وباقة المساعد البشري
                 </caption>
                 <thead>
                   <tr className="border-b border-border bg-muted/60">
@@ -557,9 +551,6 @@ export default function PlansPage() {
                       <td className="px-4 py-3.5">
                         <ComparisonCell value={row.free} />
                       </td>
-                      <td className="bg-primary/[0.04] px-4 py-3.5">
-                        <ComparisonCell value={row.pro} />
-                      </td>
                       <td className="px-4 py-3.5">
                         <ComparisonCell value={row.assistant} />
                       </td>
@@ -570,8 +561,7 @@ export default function PlansPage() {
             </div>
             <p className="text-sm font-semibold leading-relaxed text-muted-foreground">
               الدفع متاح بفودافون كاش وأورانج كاش واتصالات كاش عبر بوابة Sha7nawy. عند التجديد
-              تُضاف 30 يوماً إلى تاريخ انتهاء اشتراكك الحالي، وعند التبديل لباقة أخرى يبدأ العمل
-              بها فور التفعيل مع إضافة المدة لتاريخ الانتهاء.
+              تُضاف 30 يوماً إلى تاريخ انتهاء اشتراكك الحالي، والمجانية تفضل شغالة بكل مميزاتها حتى لو ما جددتش المساعد.
             </p>
           </section>
 
