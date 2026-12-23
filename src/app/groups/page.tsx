@@ -53,6 +53,7 @@ interface GroupSession {
   days: string[];
   startTime: string;
   endTime: string;
+  dayTimes?: Record<string, { startTime: string; endTime: string }>;
   feeCollectionDay?: number;
 }
 
@@ -62,6 +63,7 @@ const emptyForm: Omit<GroupSession, 'id'> = {
   days: [],
   startTime: '16:00',
   endTime: '18:00',
+  dayTimes: {},
   feeCollectionDay: 1,
 };
 
@@ -114,7 +116,7 @@ export default function GroupsPage() {
 
   const openEdit = (group: GroupSession) => {
     setEditing(group);
-    setForm({ name: group.name, grade: group.grade, days: group.days || [], startTime: group.startTime, endTime: group.endTime, feeCollectionDay: group.feeCollectionDay || 1 });
+    setForm({ name: group.name, grade: group.grade, days: group.days || [], startTime: group.startTime, endTime: group.endTime, dayTimes: Object.fromEntries((group.days||[]).map(d=>[d, group.dayTimes?.[d] || {startTime: group.startTime, endTime: group.endTime}])), feeCollectionDay: group.feeCollectionDay || 1 });
     setDialogOpen(true);
   };
 
@@ -123,11 +125,13 @@ export default function GroupsPage() {
       toast({ variant: 'destructive', title: 'اكتب اسم المجموعة واختار أيامها' });
       return;
     }
+    const firstDay = DAYS.map(d=>d.value).find(d=>form.days.includes(d)) || form.days[0];
+    const normalized = { ...form, dayTimes: Object.fromEntries(form.days.map(d=>[d, form.dayTimes?.[d] || {startTime: form.startTime, endTime: form.endTime}])), startTime: form.dayTimes?.[firstDay]?.startTime || form.startTime, endTime: form.dayTimes?.[firstDay]?.endTime || form.endTime };
     if (editing) {
-      saveGroups(groups.map((g) => (g.id === editing.id ? { ...g, ...form } : g)));
+      saveGroups(groups.map((g) => (g.id === editing.id ? { ...g, ...normalized } : g)));
       toast({ title: 'تم تعديل المجموعة' });
     } else {
-      saveGroups([...groups, { id: `group-${Date.now()}`, ...form }]);
+      saveGroups([...groups, { id: `group-${Date.now()}`, ...normalized }]);
       toast({ title: 'تم إنشاء المجموعة', description: 'ضيف طلابها من زر إضافة طلاب.' });
     }
     setDialogOpen(false);
@@ -142,7 +146,10 @@ export default function GroupsPage() {
     setForm((f) => ({
       ...f,
       days: f.days.includes(day) ? f.days.filter((d) => d !== day) : [...f.days, day],
+      dayTimes: f.days.includes(day) ? f.dayTimes : { ...(f.dayTimes || {}), [day]: f.dayTimes?.[day] || { startTime: f.startTime, endTime: f.endTime } },
     }));
+  const setDayTime = (day: string, key: 'startTime' | 'endTime', value: string) =>
+    setForm((f) => ({ ...f, dayTimes: { ...(f.dayTimes || {}), [day]: { startTime: f.dayTimes?.[day]?.startTime || f.startTime, endTime: f.dayTimes?.[day]?.endTime || f.endTime, [key]: value } } }));
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -200,17 +207,17 @@ export default function GroupsPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex flex-wrap gap-1.5">
-                    {(group.days || []).map((day) => (
-                      <Badge key={day} variant="secondary" className="rounded-lg font-black">
-                        {dayLabel(day)}
-                      </Badge>
-                    ))}
+                  <div className="space-y-1.5">
+                    {DAYS.filter(d=>(group.days||[]).includes(d.value)).map((day) => {
+                      const t = group.dayTimes?.[day.value] || { startTime: group.startTime, endTime: group.endTime };
+                      return (
+                        <div key={day.value} className="flex items-center justify-between rounded-xl bg-muted/50 px-3 py-2 font-black">
+                          <span>{day.label}</span>
+                          <span className="flex items-center gap-1.5 text-sm text-muted-foreground"><Clock className="h-4 w-4 text-primary" /><span dir="ltr">{t.startTime} – {t.endTime}</span></span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <p className="flex items-center gap-2 font-bold text-muted-foreground">
-                    <Clock className="h-4 w-4 text-primary" />
-                    <span dir="ltr">{group.startTime} – {group.endTime}</span>
-                  </p>
                   {(() => {
                     const day = group.feeCollectionDay || 1;
                     const now = new Date();
@@ -298,16 +305,19 @@ export default function GroupsPage() {
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {form.days.length > 0 && (
               <div className="space-y-2">
-                <Label className="font-black">من الساعة</Label>
-                <Input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="h-12 rounded-xl" />
+                <Label className="flex items-center gap-2 font-black"><Clock className="h-4 w-4 text-primary" /> موعد كل يوم</Label>
+                {DAYS.filter(d=>form.days.includes(d.value)).map((day) => (
+                  <div key={day.value} className="grid grid-cols-[72px_1fr_1fr] items-center gap-2 rounded-2xl bg-muted/50 p-2.5">
+                    <span className="font-black">{day.label}</span>
+                    <Input type="time" aria-label={`بداية ${day.label}`} value={form.dayTimes?.[day.value]?.startTime || form.startTime} onChange={(e) => setDayTime(day.value, 'startTime', e.target.value)} className="h-11 rounded-xl" />
+                    <Input type="time" aria-label={`نهاية ${day.label}`} value={form.dayTimes?.[day.value]?.endTime || form.endTime} onChange={(e) => setDayTime(day.value, 'endTime', e.target.value)} className="h-11 rounded-xl" />
+                  </div>
+                ))}
+                <p className="text-xs font-semibold text-muted-foreground">كل يوم تختاره يظهر له موعده لوحده، وتقدر تعمل مجموعات كتير بمواعيد مختلفة.</p>
               </div>
-              <div className="space-y-2">
-                <Label className="font-black">إلى الساعة</Label>
-                <Input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="h-12 rounded-xl" />
-              </div>
-            </div>
+            )}
             <div className="space-y-2">
               <Label className="flex items-center gap-2 font-black"><Wallet className="h-4 w-4 text-primary" /> موعد تحصيل رسوم المجموعة</Label>
               <div className="flex items-center gap-2">
