@@ -37,6 +37,9 @@ service cloud.firestore {
         'assignedTeacherId',
         'hasAssistantPackage',
         'assistantExpiresAt',
+        'shortLinksPlan',
+        'shortLinksStatus',
+        'shortLinksExpiresAt',
         // حقول الاشتراك التي يكتبها الـ Worker بعد دفع Sha7nawy:
         // بدون حمايتها يقدر المستخدم يفعّل باقة لنفسه من العميل.
         'subscriptionPlan',

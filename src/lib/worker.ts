@@ -23,7 +23,7 @@ export const WORKER_BASE_URL = (
 ).replace(/\/+$/, '');
 
 /** الباقات المدفوعة المتاحة للدفع عبر المحافظ. */
-export type PaymentPlan = 'assistant';
+export type PaymentPlan = 'assistant' | 'links_monthly' | 'links_yearly';
 
 /** طرق الدفع بالمحافظ الإلكترونية المصرية. */
 export type WalletMethod = 'vf_cash' | 'or_cash' | 'et_cash';
@@ -52,7 +52,29 @@ export interface PlanInfo {
 
 export const PAYMENT_PLANS: Record<PaymentPlan, PlanInfo> = {
   assistant: { id: 'assistant', name: 'باقة المساعد البشري', price: 100 },
+  links_monthly: { id: 'links_monthly', name: 'اختصار روابط أولياء الأمور — شهري', price: 25 },
+  links_yearly: { id: 'links_yearly', name: 'اختصار روابط أولياء الأمور — سنوي', price: 199 },
 };
+
+/** باقتان إضافيتان اختياريتان لاختصار روابط أولياء الأمور تلقائياً. */
+export const ADDON_CATALOG = [
+  {
+    id: 'links_monthly' as PaymentPlan,
+    name: 'اختصار الروابط — شهري',
+    price: 25,
+    days: 30,
+    tagline: 'روابط قصيرة تلقائية لكل ولي أمر لمدة 30 يوماً',
+    features: ['رابط مختصر تلقائي لكل طالب', 'معاينة باسم الطالب وصورة المعلم', 'مشاركة سريعة على واتساب', 'تفعيل فوري بعد الدفع'],
+  },
+  {
+    id: 'links_yearly' as PaymentPlan,
+    name: 'اختصار الروابط — سنوي',
+    price: 199,
+    days: 365,
+    tagline: 'سنة كاملة من الروابط المختصرة — وفّر 101 ج.م',
+    features: ['كل مميزات الباقة الشهرية', '365 يوماً بدون تجديد شهري', 'معاينة احترافية باسم الطالب والمعلم', 'أفضل قيمة للمعلمين'],
+  },
+];
 
 /** كل الباقات المعروضة في صفحة /plans (المجانية للعرض فقط، لا تُدفع). */
 export type PlanId = 'free' | PaymentPlan;

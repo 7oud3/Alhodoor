@@ -98,6 +98,7 @@ export async function syncStudentPortal(firestore: any, rtdb: any, teacherId: st
                 grade: studentData.grade,
                 teacherName: teacherData.displayName || 'المعلم',
                 teacherPhone: teacherData.phone || '',
+                teacherPhoto: teacherData.photoURL || '',
             },
             attendance: attendance.sort((a: any, b: any) => b.date.localeCompare(a.date)).slice(0, 50), // آخر 50 سجل فقط
             payments: payments.sort((a: any, b: any) => b.month.localeCompare(a.month)),
