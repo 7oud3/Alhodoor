@@ -55,6 +55,7 @@ interface GroupSession {
   endTime: string;
   dayTimes?: Record<string, { startTime: string; endTime: string }>;
   feeCollectionDay?: number;
+  monthlyFee?: number;
 }
 
 const emptyForm: Omit<GroupSession, 'id'> = {
@@ -65,6 +66,7 @@ const emptyForm: Omit<GroupSession, 'id'> = {
   endTime: '18:00',
   dayTimes: {},
   feeCollectionDay: 1,
+  monthlyFee: 0,
 };
 
 export default function GroupsPage() {
@@ -116,7 +118,7 @@ export default function GroupsPage() {
 
   const openEdit = (group: GroupSession) => {
     setEditing(group);
-    setForm({ name: group.name, grade: group.grade, days: group.days || [], startTime: group.startTime, endTime: group.endTime, dayTimes: Object.fromEntries((group.days||[]).map(d=>[d, group.dayTimes?.[d] || {startTime: group.startTime, endTime: group.endTime}])), feeCollectionDay: group.feeCollectionDay || 1 });
+    setForm({ name: group.name, grade: group.grade, days: group.days || [], startTime: group.startTime, endTime: group.endTime, dayTimes: Object.fromEntries((group.days||[]).map(d=>[d, group.dayTimes?.[d] || {startTime: group.startTime, endTime: group.endTime}])), feeCollectionDay: group.feeCollectionDay || 1, monthlyFee: group.monthlyFee || 0 });
     setDialogOpen(true);
   };
 
@@ -225,7 +227,7 @@ export default function GroupsPage() {
                     const soon = !due && day - now.getDate() <= 3 && day >= now.getDate();
                     return (
                       <div className={cn('flex items-center justify-between rounded-2xl p-3 font-black', due ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : soon ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-primary/10 text-primary')}>
-                        <span className="flex items-center gap-2 text-sm"><Wallet className="h-4 w-4" /> تحصيل الرسوم: يوم {day} من كل شهر</span>
+                        <span className="flex items-center gap-2 text-sm"><Wallet className="h-4 w-4" /> تحصيل الرسوم: يوم {day} من كل شهر{group.monthlyFee ? ` — ${group.monthlyFee} ج.م للطالب` : ''}</span>
                         <span className="text-xs">{unpaid > 0 ? `${unpaid} لم يسدد هذا الشهر` : 'الكل سدد هذا الشهر'}</span>
                       </div>
                     );
@@ -328,6 +330,13 @@ export default function GroupsPage() {
                 <span className="font-bold text-muted-foreground">من كل شهر</span>
               </div>
               <p className="text-xs font-semibold text-muted-foreground">المعلم يحدد الموعد لكل مجموعة لوحدها، وهيظهر تنبيه على بطاقة المجموعة قرب الموعد ومع عدد اللي لسه مسددوش.</p>
+            </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2 font-black"><Wallet className="h-4 w-4 text-primary" /> سعر المجموعة الشهري للطالب (ج.م)</Label>
+              <Input type="number" min={0} value={form.monthlyFee || ''} placeholder="مثال: 150"
+                onChange={(e) => setForm({ ...form, monthlyFee: Math.max(0, Number(e.target.value) || 0) })}
+                className="h-12 rounded-xl font-black" />
+              <p className="text-xs font-semibold text-muted-foreground">ده المبلغ اللي ولي الأمر هيدفعه عن الطالب في المجموعة دي كل شهر.</p>
             </div>
             <Button onClick={submit} className="h-13 w-full rounded-xl py-3.5 text-base font-black">
               {editing ? 'حفظ التعديل' : 'إنشاء المجموعة'}
