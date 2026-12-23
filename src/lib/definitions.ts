@@ -8,6 +8,7 @@ export type UserProfile = {
   photoURL?: string;
   phone?: string;
   paymentTiming?: 'start' | 'mid' | 'end';
+  studentIdType?: 'numbers' | 'symbols';
   isBlocked?: boolean;
   isVerified?: boolean;
   isAssistant?: boolean;
@@ -53,6 +54,7 @@ export type Student = {
   name: string;
   grade: string;
   groupId?: string;
+  customCode?: string; // معرف الطالب الذي يختاره المعلم (أرقام أو رموز)
   phone?: string;
   parentPhone?: string;
   createdAt: FieldValue;

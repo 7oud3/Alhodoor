@@ -21,7 +21,7 @@ export default function StudentQRCodeDialog({ student, open, onOpenChange }: Stu
   if (!student) return null;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(student.id);
+    navigator.clipboard.writeText(student.customCode || student.id);
     toast({
       title: "تم النسخ",
       description: "تم نسخ كود الطالب بنجاح.",
@@ -101,7 +101,7 @@ export default function StudentQRCodeDialog({ student, open, onOpenChange }: Stu
             </div>
             <div>
               <div style="font-size: 10px; color: #999; margin-bottom: 5px;">كود الطالب الرقمي</div>
-              <div class="code-text">${student.id}</div>
+              <div class="code-text">${student.customCode || student.id}</div>
             </div>
             <div class="footer">تطبيق الحضور - TECH TEAM</div>
           </div>
@@ -131,7 +131,7 @@ export default function StudentQRCodeDialog({ student, open, onOpenChange }: Stu
         <div className="py-6 flex flex-col items-center gap-6">
           <div ref={qrContainerRef} className="p-6 bg-white rounded-[2rem] shadow-inner border-2 border-slate-50 flex items-center justify-center">
              <QRCode 
-               value={student.id} 
+               value={student.customCode || student.id} 
                size={200} 
                bgColor={"#ffffff"} 
                fgColor={"#0A4A8C"} 
@@ -143,7 +143,7 @@ export default function StudentQRCodeDialog({ student, open, onOpenChange }: Stu
             <div className="p-4 bg-slate-50 rounded-2xl w-full text-center">
                 <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">المعرف الرقمي</p>
                 <code className="text-2xl font-black text-primary tracking-[0.3em] break-all">
-                    {student.id}
+                    {student.customCode || student.id}
                 </code>
             </div>
 

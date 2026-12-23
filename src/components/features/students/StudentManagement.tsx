@@ -5,7 +5,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useStudents, useSchedule } from '@/hooks/use-app-data';
+import { useStudents, useSchedule, useStudentIdSettings } from '@/hooks/use-app-data';
+import { isValidStudentCode, nextStudentCode, normalizeStudentCode, StudentIdType } from '@/lib/student-code';
 import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,6 +57,7 @@ const formSchema = z.object({
   grade: z.string().min(1, 'يرجى اختيار الصف الدراسي.'),
   groupId: z.string().optional(),
   parentPhone: z.string().optional(),
+  customCode: z.string().optional(),
 });
 
 export default function StudentManagement() {
@@ -65,6 +67,7 @@ export default function StudentManagement() {
   
   const { students, addStudent, isLoading, deleteStudent, updateStudent } = useStudents();
   const { schedule } = useSchedule();
+  const { studentIdType, setStudentIdType } = useStudentIdSettings();
   const { toast } = useToast();
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -78,6 +81,7 @@ export default function StudentManagement() {
       grade: gradeFromUrl || '',
       groupId: '',
       parentPhone: '',
+      customCode: '',
     },
   });
 
@@ -100,6 +104,7 @@ export default function StudentManagement() {
         grade: editingStudent.grade,
         groupId: editingStudent.groupId || '',
         parentPhone: editingStudent.parentPhone || '',
+        customCode: editingStudent.customCode || '',
       });
     } else {
       form.reset({
@@ -107,11 +112,23 @@ export default function StudentManagement() {
         grade: gradeFromUrl || '',
         groupId: '',
         parentPhone: '',
+        customCode: '',
       });
     }
   }, [editingStudent, form, gradeFromUrl]);
 
   const onSubmit = (values: z.infer<typeof formSchema>) => {
+    const code = normalizeStudentCode(values.customCode || '') ||
+      nextStudentCode(students.map(s => s.customCode || ''), studentIdType);
+    if (!isValidStudentCode(code, studentIdType)) {
+      toast({ variant: 'destructive', title: 'معرف غير صالح', description: studentIdType === 'numbers' ? 'المعرف لازم يكون أرقام بس.' : 'المعرف لازم يكون حروف/أرقام ورموز (- _) بس.' });
+      return;
+    }
+    if (students.some(s => s.id !== editingStudent?.id && normalizeStudentCode(s.customCode || '') === code)) {
+      toast({ variant: 'destructive', title: 'المعرف مستخدم', description: 'في طالب تاني بنفس المعرف، اختار معرف مختلف.' });
+      return;
+    }
+    values = { ...values, customCode: code };
     if (editingStudent) {
       updateStudent(editingStudent.id, { ...editingStudent, ...values });
       toast({ title: 'تم التعديل', description: `تم تعديل بيانات الطالب ${values.name}.` });
@@ -123,7 +140,7 @@ export default function StudentManagement() {
         description: `تم إضافة الطالب ${values.name} بنجاح.`,
       });
     }
-    form.reset({ name: '', grade: gradeFromUrl || '', groupId: '', parentPhone: '' });
+    form.reset({ name: '', grade: gradeFromUrl || '', groupId: '', parentPhone: '', customCode: '' });
   };
   
   const handleDelete = (studentId: string) => {
@@ -151,7 +168,7 @@ export default function StudentManagement() {
   const renderStudentTable = (list: Student[], emptyMessage: string = "لا يوجد طلاب هنا حالياً.") => {
     const filtered = list.filter(student => 
         (student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        student.grade.toLowerCase().includes(searchTerm.toLowerCase())) &&
+        student.grade.toLowerCase().includes(searchTerm.toLowerCase()) || normalizeStudentCode(student.customCode || '').includes(normalizeStudentCode(searchTerm))) &&
         (!gradeFromUrl || student.grade === gradeFromUrl)
     );
 
@@ -182,6 +199,7 @@ export default function StudentManagement() {
                                         <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">
                                             {group ? group.name : 'لم يتم تحديد مجموعة'}
                                         </span>
+                                        {student.customCode && <Badge variant="secondary" className="rounded-md font-black" dir="ltr">{student.customCode}</Badge>}
                                     </div>
                                 </div>
                             </TableCell>
@@ -338,6 +356,30 @@ export default function StudentManagement() {
                   )}
                 />
                 
+                <div className="space-y-2">
+                  <FormLabel className="font-bold">نمط معرفات الطلاب</FormLabel>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([['numbers','أرقام'],['symbols','رموز']] as [StudentIdType,string][]).map(([v,label]) => (
+                      <Button key={v} type="button" variant={studentIdType === v ? 'default' : 'outline'} className="h-11 rounded-xl font-black"
+                        onClick={() => setStudentIdType(v)}>{label}</Button>
+                    ))}
+                  </div>
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="customCode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-bold">معرف الطالب (اختياري — يتولد تلقائياً)</FormLabel>
+                      <FormControl>
+                        <Input placeholder={studentIdType === 'numbers' ? 'مثال: 101' : 'مثال: ST-101'} dir="ltr" className="rounded-xl h-12 text-center font-black" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <FormField
                   control={form.control}
                   name="parentPhone"

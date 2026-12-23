@@ -299,3 +299,16 @@ export function usePaymentSettings() {
   };
   return { settings, isLoading, updateGradeSettings };
 }
+
+export function useStudentIdSettings() {
+  const firestore = useFirestore();
+  const { user } = useUser();
+  const targetUid = useTargetUid();
+  const ref = useMemoFirebase(() => (firestore && targetUid && user) ? doc(firestore, 'users', targetUid) : null, [targetUid, firestore, user]);
+  const { data: profile, isLoading } = useDoc<UserProfile>(ref);
+  const setStudentIdType = async (studentIdType: 'numbers' | 'symbols') => {
+    if (!ref) return;
+    await setDoc(ref, { studentIdType }, { merge: true });
+  };
+  return { studentIdType: profile?.studentIdType || 'numbers', setStudentIdType, isLoading };
+}
