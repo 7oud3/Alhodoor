@@ -275,8 +275,8 @@ export default function ParentPortalPage() {
                             <AlertTriangle className="h-8 w-8" />
                         </div>
                         <div>
-                            <h3 className="text-xl font-black text-rose-700 dark:text-rose-300">تنبيه بالمتأخرات المالية</h3>
-                            <p className="text-sm font-bold text-rose-700/70 mt-1">يرجى العلم بوجود مستحقات لم يتم تسديدها عن الشهور التالية:</p>
+                            <h3 className="text-xl font-black text-rose-700 dark:text-rose-300">المستحقات غير المسددة: {data.outstandingMonths.length} {data.outstandingMonths.length === 1 ? 'شهر' : 'شهور'}</h3>
+                            <p className="text-sm font-bold text-rose-700/70 mt-1">يرجى العلم بوجود مستحقات لم يتم تسديدها عن الشهور التالية{Number(feeAmount) > 0 ? `، وإجمالي المستحق ${Number(feeAmount) * data.outstandingMonths.length} ج.م` : ''}:</p>
                         </div>
                     </div>
                     <div className="flex flex-wrap gap-2 justify-center md:justify-end max-w-sm">
@@ -285,6 +285,18 @@ export default function ParentPortalPage() {
                                 {safeMonthLabel(m)}
                             </Badge>
                         ))}
+                    </div>
+                </CardContent>
+            </Card>
+        )}
+
+        {(!data.outstandingMonths || data.outstandingMonths.length === 0) && (
+            <Card className="border-0 shadow-xl rounded-[2.5rem] bg-emerald-500/10 border-r-8 border-emerald-500 overflow-hidden">
+                <CardContent className="p-8 flex items-center gap-5">
+                    <CheckCircle2 className="h-8 w-8 text-emerald-600" />
+                    <div>
+                        <h3 className="text-xl font-black text-emerald-700 dark:text-emerald-300">لا توجد مستحقات</h3>
+                        <p className="text-sm font-bold text-emerald-700/70 mt-1">عدد الشهور غير المسددة: 0 — كل المستحقات مسددة.</p>
                     </div>
                 </CardContent>
             </Card>

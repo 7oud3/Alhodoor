@@ -292,6 +292,11 @@ export default function AccountManagement() {
                 <Badge variant="outline" className="bg-primary/5 text-primary border-primary/10 rounded-full font-bold px-4 py-1 text-xs mt-2">
                     {userProfile?.phone || 'رقم الهاتف غير مسجل'}
                 </Badge>
+                {user?.metadata?.creationTime && (
+                <Badge variant="outline" className="rounded-full font-bold px-4 py-1 text-xs mt-1">
+                    مسجل من {new Date(user.metadata.creationTime).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </Badge>
+                )}
             </div>
             
             <div className="mt-8 w-full max-w-[280px]">
