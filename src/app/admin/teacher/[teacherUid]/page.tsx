@@ -6,6 +6,7 @@ import { useFirestore, useUser } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { useToast } from '@/hooks/use-toast';
 import { isSuperAdminEmail } from '@/lib/constants';
+import { createNotification } from '@/lib/notifications';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -86,6 +87,12 @@ export default function AdminTeacherPage() {
         b.update(doc(firestore, 'users', teacherUid), { walletBalance: increment(-Number(r.amount)) });
         await b.commit();
       } else await updateDoc(doc(firestore, 'withdrawalRequests', r.id), { status, reviewedAt: serverTimestamp(), reviewedBy: user?.email });
+      void createNotification(firestore, teacherUid, {
+        title: status === 'paid' ? 'تم إرسال فلوس السحب' : status === 'approved' ? 'تم اعتماد طلب السحب' : 'تم رفض طلب السحب',
+        body: `طلب سحب ${Number(r.amount).toLocaleString('ar-EG')} ج.م: ${status === 'paid' ? 'تم الإرسال إلى محفظتك.' : status === 'approved' ? 'اتعتمد وهيتبعت قريب.' : 'اترفض، تواصل مع الدعم لو محتاج تفاصيل.'}`,
+        type: status === 'rejected' ? 'warning' : 'withdrawal',
+        href: '/wallet',
+      });
       toast({ title: 'تم تحديث طلب السحب' });
     } catch { toast({ variant: 'destructive', title: 'تعذّر تحديث الطلب' }); }
     setBusy('');

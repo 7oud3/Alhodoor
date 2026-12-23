@@ -1,0 +1,56 @@
+'use client';
+
+import { Bell, CheckCheck } from 'lucide-react';
+import { PageHeader, PageHeaderDescription, PageHeaderTitle } from '@/components/layout/PageHeader';
+import { NotificationRow } from '@/components/layout/NotificationsBell';
+import { useNotifications } from '@/hooks/use-notifications';
+
+export default function NotificationsPage() {
+  const { items, unreadCount, markRead, markAllRead } = useNotifications();
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader className="mb-6">
+        <PageHeaderTitle>الإشعارات</PageHeaderTitle>
+        <PageHeaderDescription>
+          تحديثات حسابك وإعلانات إدارة الحضور في مكان واحد، والأحدث دائماً في الأول.
+        </PageHeaderDescription>
+      </PageHeader>
+
+      <div className="app-card p-2 sm:p-3">
+        <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-1">
+          <p className="text-sm font-black text-muted-foreground">
+            {unreadCount > 0 ? `${unreadCount} إشعار غير مقروء` : 'كله مقروء'}
+          </p>
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={() => void markAllRead()}
+              className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-black text-primary transition-colors hover:bg-primary/10 dark:text-sky-300"
+            >
+              <CheckCheck className="h-4 w-4" />
+              تعليم الكل كمقروء
+            </button>
+          )}
+        </div>
+
+        {items.length === 0 ? (
+          <div className="px-4 py-14 text-center">
+            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-muted/70 text-muted-foreground">
+              <Bell className="h-7 w-7" />
+            </span>
+            <p className="mt-4 text-lg font-black">مفيش إشعارات لسه</p>
+            <p className="mx-auto mt-1 max-w-sm text-sm font-medium leading-relaxed text-muted-foreground">
+              لما يحصل تحديث على محفظتك أو باقتك أو يوصل إعلان من الإدارة، هتلاقيه هنا
+              وهيظهر عدّاده على الجرس فوق.
+            </p>
+          </div>
+        ) : (
+          items.map((item) => (
+            <NotificationRow key={item.id} item={item} onOpen={(n) => void markRead(n)} />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

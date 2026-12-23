@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { createNotification } from '@/lib/notifications';
 import { cn } from '@/lib/utils';
 import {
   normalizeEgyptianMobile,
@@ -298,6 +299,12 @@ export default function WalletPage() {
         number: normalizedNumber,
         status: 'pending',
         createdAt: serverTimestamp(),
+      });
+      void createNotification(firestore, user.uid, {
+        title: 'تم استلام طلب السحب',
+        body: `طلب سحب ${formatMoney(amount)} إلى ${WALLET_METHODS[method].name} قيد المراجعة، وهنبلغك هنا أول ما يتحدث.`,
+        type: 'withdrawal',
+        href: '/wallet',
       });
       setAmountInput('');
       toast({
