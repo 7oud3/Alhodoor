@@ -2,6 +2,7 @@
 'use client';
 
 import AccountManagement from '@/components/features/account/AccountManagement';
+import ProfilePhotoUpload from '@/components/features/account/ProfilePhotoUpload';
 import {
   PageHeader,
   PageHeaderTitle,
@@ -32,6 +33,7 @@ export default function AccountPage() {
           رجوع
         </Button>
       </div>
+      <ProfilePhotoUpload />
       <AccountManagement />
     </div>
   );

@@ -22,7 +22,9 @@ service cloud.firestore {
         'isAssistant',
         'assignedTeacherId',
         'hasAssistantPackage',
-        'assistantExpiresAt'
+        'assistantExpiresAt',
+        'walletBalance',
+        'walletEarnedTotal'
       ];
     }
 
@@ -113,6 +115,30 @@ service cloud.firestore {
       allow read, delete: if request.auth != null &&
         (request.auth.uid == id || isOwner());
       allow create, update: if isOwner();
+    }
+
+    // طلبات سحب رصيد المحفظة: المدرس ينشئ طلبه ويقرأ طلباته هو بس
+    // (teacherId == uid)، والإدارة تقرأ وتحدّث الكل (اعتماد/رفض/تنفيذ).
+    // المدرس ما يقدرش يعدّل طلبه بعد إنشائه عشان ما يغيّرش حالته بنفسه.
+    match /withdrawalRequests/{id} {
+      allow read: if isOwner() || (
+        request.auth != null &&
+        resource.data.teacherId == request.auth.uid
+      );
+      allow create: if request.auth != null &&
+        request.resource.data.teacherId == request.auth.uid;
+      allow update, delete: if isOwner();
+    }
+
+    // دفعات مصاريف الطلاب: المدرس صاحبها والإدارة يقرأوها بس.
+    // الكتابة من العميل ممنوعة تماماً — الـWorker بيكتب بحساب خدمة
+    // وبيتجاوز القواعد دي، وهو المصدر الوحيد الموثوق للدفعات.
+    match /feePayments/{id} {
+      allow read: if isOwner() || (
+        request.auth != null &&
+        resource.data.teacherId == request.auth.uid
+      );
+      allow write: if false;
     }
   }
 }

@@ -2,51 +2,116 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * الحضور — الهوية البصرية
+ * كحلي عميق (الشريط الجانبي/العناوين) + أزرق أساسي + سماوي كلمسة.
+ * كل الألوان HSL بدون hsl() لأن tailwind.config يلفّها بـ hsl(var(--…)).
+ */
+
 @layer base {
   :root {
-    /* ثيم أرجواني ملكي فاخر */
-    --background: 240 20% 98%;
-    --foreground: 240 10% 3.9%;
+    /* خلفية فاتحة مائلة للأزرق، بطاقات بيضاء */
+    --background: 216 62% 97%;
+    --foreground: 222 47% 11%; /* كحلي شبه أسود للنصوص */
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
-    --primary: 243 75% 59%; /* Indigo 600 */
-    --primary-foreground: 0 0% 98%;
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
-    --accent: 262 83% 58%; /* Violet */
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 243 75% 59%;
-    --radius: 1.5rem;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 222 82% 38%; /* أزرق عميق */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 214 60% 94%;
+    --secondary-foreground: 222 47% 20%;
+
+    --muted: 214 50% 95%;
+    --muted-foreground: 215 22% 44%;
+
+    --accent: 199 89% 48%; /* سماوي */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 36% 90%;
+    --input: 214 36% 88%;
+    --ring: 213 90% 52%;
+    --radius: 1rem;
+
+    /* رسوم بيانية */
+    --chart-1: 221 90% 52%; /* حضور */
+    --chart-2: 213 85% 78%; /* غياب */
+    --chart-3: 199 89% 48%;
+    --chart-4: 160 70% 42%;
+    --chart-5: 38 92% 50%;
+
+    /* الشريط الجانبي الكحلي (يُستخدم في tailwind.config: sidebar) */
+    --sidebar-background: 224 78% 13%;
+    --sidebar-foreground: 214 60% 88%;
+    --sidebar-primary: 217 95% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 62% 22%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 222 55% 24%;
+    --sidebar-ring: 199 89% 55%;
+
+    /* درجات الهوية الخام للاستخدام المباشر عند الحاجة */
+    --navy-950: 226 82% 9%;
+    --navy-900: 224 78% 13%;
+    --navy-800: 222 70% 20%;
+    --sky: 199 89% 48%;
+
+    --shadow-card: 0 10px 30px -12px hsl(222 82% 38% / 0.14),
+      0 2px 8px -2px hsl(222 47% 11% / 0.06);
+    --shadow-card-hover: 0 18px 40px -14px hsl(222 82% 38% / 0.22),
+      0 4px 12px -4px hsl(222 47% 11% / 0.08);
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 243 75% 59%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 262 83% 58%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 243 75% 59%;
+    /* دارك حقيقي: كحلي ليلي، بطاقات أفتح بدرجة واحدة من الخلفية */
+    --background: 226 62% 6%;
+    --foreground: 212 45% 94%;
+    --card: 222 50% 10%;
+    --card-foreground: 212 45% 94%;
+    --popover: 222 50% 11%;
+    --popover-foreground: 212 45% 94%;
+
+    --primary: 217 92% 62%; /* أفتح للتباين على الداكن */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 220 42% 17%;
+    --secondary-foreground: 212 45% 92%;
+
+    --muted: 220 42% 15%;
+    --muted-foreground: 214 24% 66%;
+
+    --accent: 199 89% 52%;
+    --accent-foreground: 222 60% 8%;
+
+    --destructive: 0 68% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 220 40% 19%;
+    --input: 220 40% 22%;
+    --ring: 199 89% 55%;
+
+    --chart-1: 217 92% 64%;
+    --chart-2: 213 60% 42%;
+    --chart-3: 199 89% 55%;
+    --chart-4: 160 65% 48%;
+    --chart-5: 38 92% 55%;
+
+    --sidebar-background: 226 75% 8%;
+    --sidebar-foreground: 214 50% 86%;
+    --sidebar-primary: 217 92% 58%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 55% 17%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 222 45% 18%;
+    --sidebar-ring: 199 89% 55%;
+
+    --shadow-card: 0 12px 32px -14px hsl(226 82% 2% / 0.7);
+    --shadow-card-hover: 0 20px 44px -16px hsl(226 82% 2% / 0.85);
   }
 }
 
@@ -54,35 +119,104 @@
   * {
     @apply border-border;
   }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     @apply bg-background text-foreground;
+    font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
-    line-height: 1.6;
+    line-height: 1.65;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: hsl(var(--accent) / 0.28);
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 
-/* Glassmorphism Styles */
+/*
+ * tailwind.config ما زال يعرّف font-body/font-headline بـ PT Sans.
+ * هذه القاعدة (غير مُطبّقة في layer) تتغلّب على أداة Tailwind حتى يُحدَّث
+ * الكونفيج نفسه — يُفضَّل لاحقًا تغيير fontFamily هناك إلى نفس الخط.
+ */
+.font-body,
+.font-headline {
+  font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+/* ---------- مكوّنات الهوية ---------- */
+
+/* بطاقة ناعمة بظل أزرق خفيف */
+.app-card {
+  @apply rounded-3xl border border-border/70 bg-card text-card-foreground;
+  box-shadow: var(--shadow-card);
+}
+
+.app-card-hover {
+  transition: box-shadow 0.35s ease, transform 0.35s ease, border-color 0.35s ease;
+}
+.app-card-hover:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-2px);
+}
+
+/* تدرّج الشريط الجانبي الكحلي */
+.sidebar-navy {
+  background:
+    radial-gradient(120% 60% at 100% 0%, hsl(var(--sky) / 0.22), transparent 55%),
+    radial-gradient(100% 55% at 0% 100%, hsl(221 90% 52% / 0.28), transparent 60%),
+    linear-gradient(180deg, hsl(var(--navy-800)) 0%, hsl(var(--navy-900)) 45%, hsl(var(--navy-950)) 100%);
+  color: hsl(var(--sidebar-foreground));
+}
+
+/* عنوان متدرّج أزرق ← سماوي */
+.text-gradient-brand {
+  background: linear-gradient(90deg, hsl(var(--primary)), hsl(var(--accent)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Glassmorphism — نفس الكلاس المستخدم حاليًا، بألوان الهوية */
 .glass-effect {
-  @apply bg-white/70 backdrop-blur-xl border border-white/20 shadow-xl;
+  @apply border border-white/50 bg-white/75 shadow-xl backdrop-blur-xl;
 }
 
 .dark .glass-effect {
-  @apply bg-slate-900/70 backdrop-blur-xl border border-slate-800/50 shadow-2xl;
+  @apply border-white/10 shadow-2xl backdrop-blur-xl;
+  background: hsl(222 50% 11% / 0.72);
 }
 
 .hover-glow {
-  @apply transition-all duration-500 hover:shadow-[0_0_30px_-5px_rgba(79,70,229,0.3)];
+  @apply transition-all duration-500;
+}
+.hover-glow:hover {
+  box-shadow: 0 0 34px -6px hsl(217 92% 55% / 0.38);
 }
 
 /* تحسين شكل القوائم في المقالات */
 .prose ul { list-style-type: disc !important; padding-right: 1.5rem; }
 .prose ol { list-style-type: decimal !important; padding-right: 1.5rem; }
-.prose img { @apply rounded-[2rem] shadow-2xl my-8 mx-auto; }
+.prose img { @apply mx-auto my-8 rounded-[1.5rem] shadow-2xl; }
+.prose a { color: hsl(var(--primary)); font-weight: 600; }
+.dark .prose a { color: hsl(var(--accent)); }
 
 /* Custom Scrollbar */
-::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { @apply bg-transparent; }
-::-webkit-scrollbar-thumb { @apply bg-primary/20 rounded-full hover:bg-primary/40 transition-colors; }
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-primary/25 transition-colors hover:bg-primary/45;
+}
+.dark ::-webkit-scrollbar-thumb { @apply bg-accent/25 hover:bg-accent/45; }
 
 @keyframes float {
   0% { transform: translateY(0px); }
@@ -94,26 +228,36 @@
   animation: float 4s ease-in-out infinite;
 }
 
-/* Liquid Loader Styles */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float { animation: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* Liquid Loader — نفس الكلاسات المستخدمة، بألوان كحلي/أزرق/سماوي */
 .liquid-loader {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 15px;
   padding: 20px;
-  font-family: system-ui, sans-serif;
+  font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
 .loader-track {
   position: relative;
   width: 220px;
   height: 36px;
-  background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+  background: linear-gradient(135deg, hsl(var(--navy-800)), hsl(var(--navy-950)));
   border-radius: 18px;
   overflow: hidden;
   box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, 0.6),
-    0 1px 3px rgba(255, 255, 255, 0.1);
+    inset 0 2px 4px rgba(0, 0, 0, 0.5),
+    0 1px 3px hsl(var(--sky) / 0.25);
 }
 
 .liquid-fill {
@@ -121,90 +265,59 @@
   top: 2px;
   left: 2px;
   height: calc(100% - 4px);
-  background: linear-gradient(90deg, #4f46e5, #7c3aed, #ec4899, #f59e0b);
+  background: linear-gradient(90deg, hsl(222 82% 38%), hsl(217 92% 55%), hsl(var(--sky)));
   border-radius: 16px;
   animation:
     fillProgress 4s ease-out infinite,
     colorShift 3s linear infinite;
   box-shadow:
-    0 0 12px rgba(124, 58, 237, 0.4),
-    inset 0 1px 2px rgba(255, 255, 255, 0.2);
+    0 0 12px hsl(217 92% 55% / 0.45),
+    inset 0 1px 2px rgba(255, 255, 255, 0.25);
 }
 
 .loading-text {
-  color: #4f46e5;
+  color: hsl(var(--primary));
   font-size: 18px;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
   animation: textGlow 1s ease-in-out infinite;
 }
+.dark .loading-text { color: hsl(var(--accent)); }
 
 .dot {
   margin-left: 3px;
   animation: blink 1.5s infinite;
 }
-.dot:nth-of-type(1) {
-  animation-delay: 0s;
-}
-.dot:nth-of-type(2) {
-  animation-delay: 0.3s;
-}
-.dot:nth-of-type(3) {
-  animation-delay: 0.6s;
-}
+.dot:nth-of-type(1) { animation-delay: 0s; }
+.dot:nth-of-type(2) { animation-delay: 0.3s; }
+.dot:nth-of-type(3) { animation-delay: 0.6s; }
 
 @keyframes fillProgress {
-  0% {
-    width: 4px;
-  }
-  25% {
-    width: 25%;
-  }
-  50% {
-    width: 50%;
-  }
-  75% {
-    width: 75%;
-  }
-  100% {
-    width: calc(100% - 4px);
-  }
+  0% { width: 4px; }
+  25% { width: 25%; }
+  50% { width: 50%; }
+  75% { width: 75%; }
+  100% { width: calc(100% - 4px); }
 }
 
 @keyframes colorShift {
-  0% {
-    filter: hue-rotate(0deg) brightness(1);
-  }
-  33% {
-    filter: hue-rotate(120deg) brightness(1.1);
-  }
-  66% {
-    filter: hue-rotate(240deg) brightness(0.9);
-  }
-  100% {
-    filter: hue-rotate(360deg) brightness(1);
-  }
+  0% { filter: hue-rotate(0deg) brightness(1); }
+  50% { filter: hue-rotate(-18deg) brightness(1.12); }
+  100% { filter: hue-rotate(0deg) brightness(1); }
 }
 
 @keyframes textGlow {
-  0%,
-  100% {
-    opacity: 0.7;
-    text-shadow: 0 0 8px rgba(139, 92, 246, 0.3);
+  0%, 100% {
+    opacity: 0.75;
+    text-shadow: 0 0 8px hsl(var(--sky) / 0.3);
   }
   50% {
     opacity: 1;
-    text-shadow: 0 0 16px rgba(139, 92, 246, 0.6);
+    text-shadow: 0 0 16px hsl(var(--sky) / 0.6);
   }
 }
 
 @keyframes blink {
-  0%,
-  50% {
-    opacity: 1;
-  }
-  51%,
-  100% {
-    opacity: 0;
-  }
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
 }
