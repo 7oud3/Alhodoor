@@ -11,6 +11,7 @@
  *  - POST /status       { reference }                        -> { ok, status, message }
  *  - POST /ai/chat      { uid, prompt, feature }             -> { ok, reply }
  *  - POST /upload       multipart { file, uid }              -> { ok, url }
+ *  - POST /delete-image { url }                              -> { ok }
  *
  * الدفع نفسه يتم عبر بوابة Sha7nawy من جهة الـ Worker؛ الواجهة لا ترى أي مفتاح.
  */
@@ -398,6 +399,19 @@ export async function uploadImage(params: { file: File; uid: string }): Promise<
   }
 
   return data.url;
+}
+
+/** حذف صورة مرفوعة من السيرفر (صورة تسجيل لم يكتمل أو صورة بروفايل قديمة). */
+export function deleteImage(url: string): void {
+  if (!url) return;
+  try {
+    fetch(`${WORKER_BASE_URL}/delete-image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {}
 }
 
 export interface CreateFeesPaymentResult {

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -36,7 +36,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { uploadImage, workerErrorMessage } from "@/lib/worker";
+import { uploadImage, deleteImage, workerErrorMessage } from "@/lib/worker";
 import { ShieldCheck, QrCode, BarChart3, Sparkles, Lock } from "lucide-react";
 
 const formSchema = z.object({
@@ -60,6 +60,17 @@ export default function SignUp() {
   const [isUploading, setIsUploading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadedPhotoRef = useRef("");
+  const signupDoneRef = useRef(false);
+
+  // لو رفع صورة وطلع من غير ما يكمّل التسجيل، الصورة تتمسح من السيرفر.
+  useEffect(() => {
+    const cleanup = () => {
+      if (uploadedPhotoRef.current && !signupDoneRef.current) deleteImage(uploadedPhotoRef.current);
+    };
+    window.addEventListener("beforeunload", cleanup);
+    return () => { window.removeEventListener("beforeunload", cleanup); cleanup(); };
+  }, []);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -81,6 +92,8 @@ export default function SignUp() {
     try {
       // رفع الصور عبر Worker الحضور فقط (بوابة ملفات محمود)، مش الخدمة القديمة.
       const url = await uploadImage({ file, uid: `signup-${Date.now()}` });
+      if (uploadedPhotoRef.current) deleteImage(uploadedPhotoRef.current);
+      uploadedPhotoRef.current = url;
       form.setValue('photoURL', url, { shouldValidate: true });
       toast({ title: "تم رفع الصورة بنجاح" });
     } catch (err) {
@@ -112,6 +125,7 @@ export default function SignUp() {
           lastLogin: serverTimestamp(),
       });
 
+      signupDoneRef.current = true;
       toast({
         title: "تم إنشاء الحساب بنجاح",
         description: `مرحباً بك في نظام ${config.appName}.`,
