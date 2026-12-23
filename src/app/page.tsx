@@ -278,7 +278,7 @@ export default function LandingPage() {
             <Link href="/pages/privacy-policy" className="hover:text-primary">سياسة الخصوصية</Link>
             <Link href="/pages/terms-conditions" className="hover:text-primary">اتفاقية الاستخدام</Link>
             <Link href="/pages/disclaimer" className="hover:text-primary">إخلاء المسؤولية</Link>
-            <Link href="/pages/contact-us" className="hover:text-primary">اتصل بنا</Link>
+            <Link href="/contact" className="hover:text-primary">اتصل بنا</Link>
           </nav>
           <p className="text-sm font-bold text-muted-foreground">{config.appName} — منصة إدارة الحضور للمعلمين</p>
         </div>
