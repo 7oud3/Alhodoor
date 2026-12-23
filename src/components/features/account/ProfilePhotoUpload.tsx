@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { uploadImage, workerErrorMessage } from '@/lib/worker';
+import { uploadImage, deleteImage, workerErrorMessage } from '@/lib/worker';
 
 /**
  * رفع الصورة الشخصية عبر Alhodoor Worker وحفظ رابطها في users/{uid}.photoURL
@@ -45,6 +45,7 @@ export default function ProfilePhotoUpload() {
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file || !user) return;
 
+    const oldPhoto = userProfile?.photoURL || user.photoURL || '';
     setPreviewUrl(URL.createObjectURL(file));
     setIsUploading(true);
     try {
@@ -63,6 +64,8 @@ export default function ProfilePhotoUpload() {
         // الصورة محفوظة في Firestore بالفعل؛ فشل تحديث Auth لا يلغي الرفع.
       }
 
+      // الحفظ تلقائي، والقديمة تتمسح من السيرفر بعد حفظ الجديدة.
+      if (oldPhoto && oldPhoto !== url) deleteImage(oldPhoto);
       setPreviewUrl('');
       toast({
         title: 'تم تحديث صورتك الشخصية',
