@@ -1,0 +1,125 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { CheckCircle2, Loader2, MessageCircle, ShieldCheck, Wallet, XCircle } from 'lucide-react';
+import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, workerErrorMessage, type WalletMethod } from '@/lib/worker';
+
+const SUPPORT_WHATSAPP = '201550729858';
+type Step = 'choose' | 'waiting' | 'success' | 'rejected';
+
+export default function PayPage() {
+  const router = useRouter();
+  const { user, isUserLoading } = useUser();
+  const { toast } = useToast();
+  const [step, setStep] = useState<Step>('choose');
+  const [method, setMethod] = useState<WalletMethod>('vf_cash');
+  const [number, setNumber] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [reference, setReference] = useState('');
+  const [message, setMessage] = useState('');
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stop = useCallback(() => { if (timer.current) clearInterval(timer.current); timer.current = null; }, []);
+  useEffect(() => stop, [stop]);
+
+  const check = useCallback(async (ref: string) => {
+    try {
+      const r = await paymentStatus(ref);
+      if (r.message) setMessage(r.message);
+      if (r.status === 'completed') { stop(); setStep('success'); }
+      if (r.status === 'rejected') { stop(); setStep('rejected'); }
+    } catch { /* نكمل المحاولة */ }
+  }, [stop]);
+
+  const pay = async () => {
+    if (!user || busy) return;
+    const normalized = normalizeEgyptianMobile(number);
+    if (!normalized) { setError('أدخل رقم محفظة مصري صحيح مكوّناً من 11 رقماً يبدأ بـ 01.'); return; }
+    setError(''); setBusy(true);
+    try {
+      const r = await createPayment({ uid: user.uid, plan: 'assistant', number: normalized, method });
+      setReference(r.reference); setMessage(r.message); setStep('waiting');
+      timer.current = setInterval(() => void check(r.reference), 10000);
+      void check(r.reference);
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'تعذّر إنشاء طلب الدفع', description: workerErrorMessage(e) });
+    } finally { setBusy(false); }
+  };
+
+  const whatsappText = encodeURIComponent(`أهلاً، عايز أدفع باقة المساعد البشري (100 ج.م) في منصة الحضور.${reference ? ` الرقم المرجعي: ${reference}` : ''}${user?.email ? ` حسابي: ${user.email}` : ''}`);
+  const whatsappButton = (
+    <Button asChild className="h-12 w-full rounded-xl bg-[#25D366] font-black text-white hover:bg-[#1eb85a]">
+      <a href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${whatsappText}`} target="_blank" rel="noopener noreferrer">
+        <MessageCircle className="ml-2 h-5 w-5" /> ادفع عن طريق واتساب الدعم
+      </a>
+    </Button>
+  );
+
+  if (isUserLoading) return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>;
+  if (!user) return (
+    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
+      <ShieldCheck className="h-16 w-16 text-amber-500" />
+      <h1 className="text-2xl font-black">سجّل دخولك الأول عشان تدفع</h1>
+      <Button onClick={() => router.push('/login')} className="h-12 rounded-xl px-8 font-black">تسجيل الدخول</Button>
+      {whatsappButton}
+    </div>
+  );
+
+  return (
+    <div className="mx-auto max-w-xl px-4 py-10">
+      <Card className="rounded-3xl">
+        <CardHeader className="text-center">
+          <Wallet className="mx-auto h-12 w-12 text-primary" />
+          <CardTitle className="text-2xl font-black">صفحة الدفع</CardTitle>
+          <p className="font-bold text-muted-foreground">باقة المساعد البشري — 100 ج.م / 30 يوم</p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {step === 'choose' && (<>
+            <div className="grid grid-cols-3 gap-2">
+              {WALLET_METHOD_LIST.map((m) => (
+                <Button key={m.id} type="button" variant={method === m.id ? 'default' : 'outline'} className="h-12 rounded-xl font-black" onClick={() => setMethod(m.id)}>{m.name}</Button>
+              ))}
+            </div>
+            <Input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={number} onChange={(e) => setNumber(e.target.value)} className="h-12 rounded-xl text-center text-lg font-black" />
+            {error && <p className="text-center font-bold text-destructive">{error}</p>}
+            <Button onClick={pay} disabled={busy} className="h-12 w-full rounded-xl font-black">
+              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : 'ادفع 100 ج.م بالمحفظة'}
+            </Button>
+          </>)}
+          {step === 'waiting' && (
+            <div className="space-y-3 text-center">
+              <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+              <p className="font-black">أكّد العملية من محفظتك، وبنفحص الحالة تلقائياً…</p>
+              {message && <p className="font-bold text-muted-foreground">{message}</p>}
+              {reference && <p className="font-bold">الرقم المرجعي: <span dir="ltr">{reference}</span></p>}
+              <Button variant="outline" className="h-11 rounded-xl font-black" onClick={() => void check(reference)}>فحص الحالة دلوقتي</Button>
+            </div>
+          )}
+          {step === 'success' && (
+            <div className="space-y-3 text-center">
+              <CheckCircle2 className="mx-auto h-14 w-14 text-green-500" />
+              <p className="text-xl font-black">تم الدفع بنجاح ✅</p>
+              <p className="font-bold text-muted-foreground">الباقة هتتفعّل على حسابك تلقائياً خلال لحظات.</p>
+              <Button className="h-11 rounded-xl font-black" onClick={() => router.push('/dashboard')}>روح للوحة التحكم</Button>
+            </div>
+          )}
+          {step === 'rejected' && (
+            <div className="space-y-3 text-center">
+              <XCircle className="mx-auto h-14 w-14 text-destructive" />
+              <p className="text-xl font-black">الدفع ما تمش</p>
+              <Button className="h-11 rounded-xl font-black" onClick={() => setStep('choose')}>حاول تاني</Button>
+            </div>
+          )}
+          <div className="border-t pt-4">{whatsappButton}</div>
+          <p className="text-center text-sm font-bold text-muted-foreground">للسحب من رصيدك روح <button className="text-primary underline" onClick={() => router.push('/wallet')}>المحفظة</button></p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
