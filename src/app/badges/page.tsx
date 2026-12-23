@@ -6,7 +6,7 @@ import { PageHeader, PageHeaderDescription, PageHeaderTitle } from '@/components
 export default function BadgesPage() {
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader>
+      <PageHeader className="mb-6">
         <PageHeaderTitle>شعاراتي وإنجازاتي</PageHeaderTitle>
         <PageHeaderDescription>
           اجمع الشعارات كلما تقدمت في إدارة طلابك وحضورهم ومدفوعاتهم وامتحاناتهم، واضغط أي شعار لعرض تفاصيله وتقدمك فيه.
