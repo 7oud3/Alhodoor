@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useAllUsers } from '@/hooks/use-app-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, PieChart, Pie, Cell, Legend } from 'recharts';
 import AdminControls from '@/components/admin/AdminControls';
 
 export default function AdminPage() {
@@ -31,6 +32,8 @@ export default function AdminPage() {
   const { isAdmin, isSuperAdmin } = useAdmin();
   const [search, setSearch] = useState('');
   const [finance, setFinance] = useState({ payments: 0, revenue: 0, withdrawalsPending: 0, attendance: 0, exams: 0 });
+  const [payDocs, setPayDocs] = useState<any[]>([]);
+  const [attDocs, setAttDocs] = useState<any[]>([]);
 
   useEffect(() => {
     if (isUserLoading || !isAdmin || !firestore) return;
@@ -44,13 +47,13 @@ export default function AdminPage() {
     });
     const unsubPayments = onSnapshot(collection(firestore, 'payments'), (snap) => {
       const revenue = snap.docs.reduce((sum, d) => sum + (Number(d.data().amount) || 0), 0);
-      setFinance(f => ({ ...f, payments: snap.size, revenue }));
+      setFinance(f => ({ ...f, payments: snap.size, revenue })); setPayDocs(snap.docs.map(d=>d.data()));
     }, () => {});
     const unsubWithdrawals = onSnapshot(collection(firestore, 'withdrawalRequests'), (snap) => {
       setFinance(f => ({ ...f, withdrawalsPending: snap.docs.filter(d => d.data().status === 'pending').length }));
     }, () => {});
     const unsubAttendance = onSnapshot(collectionGroup(firestore, 'attendance'), (snap) => {
-      setFinance(f => ({ ...f, attendance: snap.size }));
+      setFinance(f => ({ ...f, attendance: snap.size })); setAttDocs(snap.docs.map(d=>d.data()));
     }, () => {});
     const unsubExams = onSnapshot(collectionGroup(firestore, 'exams'), (snap) => {
       setFinance(f => ({ ...f, exams: snap.size }));
@@ -61,6 +64,13 @@ export default function AdminPage() {
   if (isUserLoading || !isAdmin) return <div className="flex justify-center items-center h-screen"><Loader2 className="animate-spin" /></div>;
 
   const verifiedCount = users.filter(u => u.isVerified).length;
+  const toDate = (v:any) => v?.toDate ? v.toDate() : (v ? new Date(v) : null);
+  const attChart = Array.from({length:14},(_,i)=>{ const d=new Date(); d.setDate(d.getDate()-(13-i)); const key=d.toISOString().slice(0,10);
+    const day=attDocs.filter(a=>String(a.date||'').slice(0,10)===key);
+    return { name: d.toLocaleDateString('ar-EG',{day:'numeric',month:'numeric'}), 'حاضر': day.filter(a=>a.status!=='absent').length, 'غائب': day.filter(a=>a.status==='absent').length }; });
+  const revChart = Array.from({length:6},(_,i)=>{ const d=new Date(); d.setMonth(d.getMonth()-(5-i)); const key=d.toISOString().slice(0,7);
+    return { name: d.toLocaleDateString('ar-EG',{month:'long'}), 'الإيرادات': payDocs.filter(x=>{const dt=toDate(x.createdAt||x.date); return dt && dt.toISOString().slice(0,7)===key;}).reduce((a,x)=>a+(Number(x.amount)||0),0) }; });
+  const compChart = [ {name:'معلمين', value: users.filter(u=>!u.isAssistant).length}, {name:'مساعدين', value: users.filter(u=>u.isAssistant).length}, {name:'موثقة', value: verifiedCount}, {name:'محظورة', value: users.filter(u=>u.isBlocked).length} ].filter(x=>x.value>0);
 
   return (
     <div className="flex flex-col gap-8 pb-20 max-w-7xl mx-auto px-4">
@@ -96,6 +106,21 @@ export default function AdminPage() {
         <StatCard label="سحب معلّق" value={finance.withdrawalsPending} icon={Wallet} color="text-rose-500" bg="bg-rose-50" />
         <StatCard label="سجلات حضور" value={finance.attendance} icon={Database} color="text-indigo-500" bg="bg-indigo-50" />
         <StatCard label="امتحانات" value={finance.exams} icon={Zap} color="text-orange-500" bg="bg-orange-50" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-0 shadow-sm rounded-3xl bg-white"><CardContent className="p-6">
+          <h3 className="font-black mb-4">الحضور آخر 14 يوم</h3>
+          <div dir="ltr" className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={attChart}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name" fontSize={11}/><YAxis allowDecimals={false}/><Tooltip/><Legend/><Bar dataKey="حاضر" fill="#2563eb" radius={[6,6,0,0]}/><Bar dataKey="غائب" fill="#f43f5e" radius={[6,6,0,0]}/></BarChart></ResponsiveContainer></div>
+        </CardContent></Card>
+        <Card className="border-0 shadow-sm rounded-3xl bg-white"><CardContent className="p-6">
+          <h3 className="font-black mb-4">إيرادات الاشتراكات آخر 6 شهور (ج.م)</h3>
+          <div dir="ltr" className="h-64"><ResponsiveContainer width="100%" height="100%"><LineChart data={revChart}><CartesianGrid strokeDasharray="3 3"/><XAxis dataKey="name" fontSize={11}/><YAxis/><Tooltip/><Line type="monotone" dataKey="الإيرادات" stroke="#059669" strokeWidth={3} dot={{r:4}}/></LineChart></ResponsiveContainer></div>
+        </CardContent></Card>
+        <Card className="border-0 shadow-sm rounded-3xl bg-white lg:col-span-2"><CardContent className="p-6">
+          <h3 className="font-black mb-4">توزيع الحسابات</h3>
+          <div dir="ltr" className="h-64"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={compChart} dataKey="value" nameKey="name" outerRadius={90} label>{compChart.map((_,i)=><Cell key={i} fill={['#2563eb','#7c3aed','#059669','#f43f5e'][i%4]}/>)}</Pie><Tooltip/><Legend/></PieChart></ResponsiveContainer></div>
+        </CardContent></Card>
       </div>
 
       <div className="space-y-4">
