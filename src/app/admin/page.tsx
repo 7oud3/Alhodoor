@@ -6,7 +6,7 @@ import { collection, onSnapshot, collectionGroup, doc, deleteDoc, updateDoc } fr
 import { useEffect, useState, useMemo } from 'react';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Users, UserCircle, Database, Settings, BadgeCheck, ShieldCheck, Zap, Wallet, Trash2 } from 'lucide-react';
+import { ArrowLeft, Loader2, Users, UserCircle, Database, Settings, BadgeCheck, ShieldCheck, Zap, Wallet, Trash2, MessageSquare, Newspaper, Megaphone, TicketPercent, Landmark, SlidersHorizontal, ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -97,16 +97,41 @@ export default function AdminPage() {
         <StatCard label="امتحانات" value={finance.exams} icon={Zap} color="text-orange-500" bg="bg-orange-50" />
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {[
-          ['/admin/withdrawals', 'طلبات السحب'], ['/admin/settings', 'إعدادات المنصة'],
-          ['/admin/messages', 'رسائل التواصل'], ['/admin/blog', 'المدونة'],
-          ['/admin/ads', 'الإعلانات'], ['/admin/promo', 'أكواد الخصم'],
-        ].map(([href, label]) => (
-          <Button key={href} variant="outline" asChild className="rounded-2xl font-black h-12 border-primary/20">
-            <Link href={href}>{label}</Link>
-          </Button>
-        ))}
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-primary/10 text-primary rounded-2xl"><SlidersHorizontal className="h-5 w-5" /></div>
+          <div>
+            <h2 className="text-xl font-black">أقسام التحكم</h2>
+            <p className="text-xs font-bold text-muted-foreground">كل أدوات الإدارة مجمعة بشكل منظم</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          {[
+            { title: 'المالية', desc: 'السحب والإيرادات والعروض', icon: Landmark, tone: 'bg-emerald-50 text-emerald-600', items: [['/admin/withdrawals', 'طلبات السحب', Wallet], ['/admin/promo', 'أكواد الخصم', TicketPercent]] },
+            { title: 'المحتوى', desc: 'المدونة والإعلانات', icon: Newspaper, tone: 'bg-blue-50 text-blue-600', items: [['/admin/blog', 'إدارة المدونة', Newspaper], ['/admin/ads', 'إدارة الإعلانات', Megaphone]] },
+            { title: 'التواصل', desc: 'رسائل المستخدمين والدعم', icon: MessageSquare, tone: 'bg-violet-50 text-violet-600', items: [['/admin/messages', 'رسائل التواصل', MessageSquare]] },
+            { title: 'النظام', desc: 'إعدادات المنصة العامة', icon: Settings, tone: 'bg-amber-50 text-amber-600', items: [['/admin/settings', 'إعدادات المنصة', Settings]] },
+          ].map((section: any) => (
+            <Card key={section.title} className="border-0 shadow-sm rounded-3xl bg-white overflow-hidden hover:shadow-lg transition-all">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className={`p-3 rounded-2xl ${section.tone}`}><section.icon className="h-6 w-6" /></div>
+                  <div>
+                    <h3 className="font-black">{section.title}</h3>
+                    <p className="text-[11px] font-bold text-muted-foreground">{section.desc}</p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {section.items.map(([href, label, Icon]: any) => (
+                    <Button key={href} variant="outline" asChild className="w-full justify-between rounded-2xl font-black h-11 border-primary/15 hover:border-primary/40">
+                      <Link href={href}><span className="flex items-center gap-2"><Icon className="h-4 w-4" />{label}</span><ChevronLeft className="h-4 w-4 opacity-50" /></Link>
+                    </Button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
 
        <Tabs defaultValue="users" className="w-full">
