@@ -22,6 +22,14 @@ const ICONS: Record<string, any> = {
   user: UserCheck, badge: BadgeCheck, crown: Crown, link: Link2,
   flame: Flame, gem: Gem,
 };
+// ألوان الشعارات مكتوبة هنا عشان Tailwind يولّدها (تعريفاتها في lib/badges.ts)
+// from-emerald-500 to-teal-400 from-blue-600 to-sky-400 from-indigo-600 to-violet-400
+// from-amber-500 to-yellow-300 from-cyan-600 to-sky-400 from-violet-600 to-fuchsia-400
+// from-emerald-600 to-lime-400 from-blue-700 to-cyan-400 from-amber-600 to-orange-400
+// from-rose-500 to-orange-400 from-teal-600 to-emerald-400 from-yellow-500 to-amber-400
+// from-sky-600 to-blue-400 from-purple-600 to-indigo-400 from-fuchsia-600 to-pink-400
+// from-slate-600 to-slate-400 from-sky-500 to-cyan-300 from-blue-600 to-violet-400
+// from-orange-600 to-red-400 from-cyan-500 to-blue-500
 const nf = new Intl.NumberFormat('ar-EG-u-nu-latn');
 const fmt = (n: number) => nf.format(n);
 
