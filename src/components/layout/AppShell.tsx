@@ -153,7 +153,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname?.startsWith('/auth/') ||
     pathname === '/blog' ||
     pathname?.startsWith('/blog/') ||
-    pathname?.startsWith('/pages/');
+    pathname?.startsWith('/pages/') ||
+    pathname === '/pay';
 
   if (isAuthPage) {
     return (

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { CheckCircle2, Copy, Link2, Loader2, MessageCircle, Share2, ShieldCheck, Wallet, XCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Copy, Link2, Loader2, MessageCircle, Share2, ShieldCheck, Wallet, XCircle } from 'lucide-react';
 import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, workerErrorMessage, type WalletMethod } from '@/lib/worker';
 
 const SUPPORT_WHATSAPP = '201550729858';
@@ -81,6 +81,7 @@ export default function PayPage() {
   if (isUserLoading) return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>;
   if (!user && !forUid) return (
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
+      <Button type="button" variant="outline" onClick={() => router.push('/')} className="h-12 rounded-2xl px-5 font-black"><ArrowRight className="ml-2 h-5 w-5" /> الرجوع للمنصة</Button>
       <ShieldCheck className="h-16 w-16 text-amber-500" />
       <h1 className="text-2xl font-black">سجّل دخولك الأول عشان تدفع</h1>
       <Button onClick={() => router.push('/login')} className="h-12 rounded-xl px-8 font-black">تسجيل الدخول</Button>
@@ -89,7 +90,13 @@ export default function PayPage() {
   );
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-10">
+    <div className="mx-auto min-h-screen w-full max-w-3xl px-4 py-6 sm:py-10">
+      <div className="mb-6 flex items-center justify-between gap-3">
+        <Button type="button" variant="outline" onClick={() => router.push(user ? '/dashboard' : '/')} className="h-12 rounded-2xl px-5 font-black shadow-sm">
+          <ArrowRight className="ml-2 h-5 w-5" /> الرجوع للمنصة
+        </Button>
+        <span className="font-black text-muted-foreground">منصة الحضور</span>
+      </div>
       <Card className="rounded-3xl">
         <CardHeader className="text-center">
           <Wallet className="mx-auto h-12 w-12 text-primary" />
@@ -118,10 +125,15 @@ export default function PayPage() {
               </div>
             </div>
             <p className="text-center font-black text-muted-foreground">أو ادفع دلوقتي بالمحفظة:</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {WALLET_METHOD_LIST.map((m) => (
-                <Button key={m.id} type="button" variant={method === m.id ? 'default' : 'outline'} className="h-12 rounded-xl font-black" onClick={() => setMethod(m.id)}>{m.name}</Button>
+                <Button key={m.id} type="button" variant={method === m.id ? 'default' : 'outline'} className="h-14 rounded-2xl font-black" onClick={() => setMethod(m.id)}>{m.name}</Button>
               ))}
+              <Button asChild className="h-14 rounded-2xl bg-[#25D366] font-black text-white shadow-lg shadow-[#25D366]/25 hover:bg-[#1eb85a]">
+                <a href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${whatsappText}`} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="ml-1 h-5 w-5" /> واتساب الدعم
+                </a>
+              </Button>
             </div>
             <Input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={number} onChange={(e) => setNumber(e.target.value)} className="h-12 rounded-xl text-center text-lg font-black" />
             {error && <p className="text-center font-bold text-destructive">{error}</p>}
