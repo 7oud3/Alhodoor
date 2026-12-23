@@ -23,6 +23,7 @@ import { useUser } from '@/firebase';
 import { useAppConfig } from '@/hooks/use-app-config';
 import { Button } from '@/components/ui/button';
 import { WORKER_BASE_URL } from '@/lib/worker';
+import { fetchBlogPosts, type BlogEntry } from '@/lib/blog';
 
 interface PublicStats {
   users: number;
@@ -48,6 +49,7 @@ export default function LandingPage() {
   const { user } = useUser();
   const { config } = useAppConfig();
   const [stats, setStats] = useState<PublicStats | null>(null);
+  const [posts, setPosts] = useState<BlogEntry[]>([]);
 
   useEffect(() => {
     let alive = true;
@@ -57,6 +59,7 @@ export default function LandingPage() {
         if (alive && d?.ok) setStats(d);
       })
       .catch(() => {});
+    fetchBlogPosts(3).then((p) => alive && setPosts(p)).catch(() => {});
     return () => {
       alive = false;
     };
@@ -214,8 +217,50 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-border/60 py-8 text-center text-sm font-bold text-muted-foreground">
-        {config.appName} — منصة إدارة الحضور للمعلمين
+      {posts.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-3xl font-black sm:text-4xl">من مدونة الحضور</h2>
+              <p className="mt-2 font-semibold text-muted-foreground">شروحات ومقالات تساعدك تدير فصولك بذكاء.</p>
+            </div>
+            <Button asChild variant="outline" className="h-12 rounded-xl px-6 font-black">
+              <Link href="/blog">كل المقالات <ArrowLeft className="h-4 w-4" /></Link>
+            </Button>
+          </div>
+          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {posts.map((post) => (
+              <Link key={post.id} href={`/blog/${post.slug}`} className="app-card app-card-hover flex flex-col overflow-hidden">
+                {post.thumbnail && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={post.thumbnail} alt={post.title} className="h-44 w-full object-cover" loading="lazy" />
+                )}
+                <div className="flex flex-1 flex-col p-6">
+                  <h3 className="text-lg font-black leading-snug">{post.title}</h3>
+                  <p className="mt-2 flex-1 font-semibold leading-relaxed text-muted-foreground">{post.summary}…</p>
+                  <p className="mt-4 inline-flex items-center gap-1 font-black text-primary">
+                    اقرأ المقال <ArrowLeft className="h-4 w-4" />
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <footer className="border-t border-border/60 py-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 text-center sm:px-6">
+          <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-black">
+            <Link href="/blog" className="hover:text-primary">المدونة</Link>
+            <Link href="/pages/about-us" className="hover:text-primary">من نحن</Link>
+            <Link href="/pages/services" className="hover:text-primary">خدماتنا</Link>
+            <Link href="/pages/privacy-policy" className="hover:text-primary">سياسة الخصوصية</Link>
+            <Link href="/pages/terms-conditions" className="hover:text-primary">اتفاقية الاستخدام</Link>
+            <Link href="/pages/disclaimer" className="hover:text-primary">إخلاء المسؤولية</Link>
+            <Link href="/pages/contact-us" className="hover:text-primary">اتصل بنا</Link>
+          </nav>
+          <p className="text-sm font-bold text-muted-foreground">{config.appName} — منصة إدارة الحضور للمعلمين</p>
+        </div>
       </footer>
     </div>
   );
