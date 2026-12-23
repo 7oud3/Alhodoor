@@ -88,7 +88,7 @@ export default function SettingsPage() {
     { name: 'سياسة الخصوصية', href: '/privacy', icon: ShieldCheck },
     { name: 'اتفاقية الاستخدام', href: '/terms', icon: FileText },
     { name: 'من نحن', href: '/about', icon: Users },
-    { name: 'اتصل بنا', href: '/contact', icon: LifeBuoy },
+    { name: 'اتصل بنا', href: '/pages/contact-us', icon: LifeBuoy },
   ];
 
   return (
