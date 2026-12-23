@@ -1,13 +1,14 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowRight, CheckCircle2, Copy, Link2, Loader2, MessageCircle, Share2, ShieldCheck, TicketPercent, Wallet, XCircle } from 'lucide-react';
-import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, validatePromo, workerErrorMessage, type PromoResult, type WalletMethod } from '@/lib/worker';
+import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, validatePromo, payWithPlatformWallet, workerErrorMessage, type PromoResult, type WalletMethod } from '@/lib/worker';
 
 const SUPPORT_WHATSAPP = '201550729858';
 type Step = 'choose' | 'waiting' | 'success' | 'rejected';
@@ -15,6 +16,12 @@ type Step = 'choose' | 'waiting' | 'success' | 'rejected';
 export default function PayPage() {
   const router = useRouter();
   const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+  const userRef = useMemoFirebase(() => (user ? doc(firestore, 'users', user.uid) : null), [user, firestore]);
+  const { data: userProfile } = useDoc<{ walletBalance?: number }>(userRef);
+  const [pendingWithdrawals, setPendingWithdrawals] = useState(0);
+  const [walletBusy, setWalletBusy] = useState(false);
+  const walletKeyRef = useRef('');
   const { toast } = useToast();
   const [step, setStep] = useState<Step>('choose');
   const [method, setMethod] = useState<WalletMethod>('vf_cash');
@@ -33,6 +40,25 @@ export default function PayPage() {
   const [promoBusy, setPromoBusy] = useState(false);
   const finalAmount = promo ? promo.amount : 100;
   useEffect(() => { const q = new URLSearchParams(window.location.search); setForUid(q.get('for') || ''); const pc = q.get('promo') || ''; if (pc) setPromoInput(pc); }, []);
+
+  useEffect(() => {
+    if (!user) { setPendingWithdrawals(0); return; }
+    const unsubscribe = onSnapshot(
+      query(collection(firestore, 'withdrawalRequests'), where('teacherId', '==', user.uid)),
+      (snapshot) => {
+        let total = 0;
+        snapshot.docs.forEach((d) => {
+          const data = d.data() as { amount?: unknown; status?: unknown };
+          if (!data.status || data.status === 'pending') {
+            total += typeof data.amount === 'number' && Number.isFinite(data.amount) ? data.amount : 0;
+          }
+        });
+        setPendingWithdrawals(total);
+      },
+      () => setPendingWithdrawals(0),
+    );
+    return unsubscribe;
+  }, [user, firestore]);
 
   const stop = useCallback(() => { if (timer.current) clearInterval(timer.current); timer.current = null; }, []);
   useEffect(() => stop, [stop]);
@@ -69,6 +95,31 @@ export default function PayPage() {
     } catch (e) {
       toast({ variant: 'destructive', title: 'تعذّر إنشاء طلب الدفع', description: workerErrorMessage(e) });
     } finally { setBusy(false); }
+  };
+
+  const walletBalance = typeof userProfile?.walletBalance === 'number' && Number.isFinite(userProfile.walletBalance) ? userProfile.walletBalance : 0;
+  const availableWalletBalance = Math.max(walletBalance - pendingWithdrawals, 0);
+  const isOwnAccount = Boolean(user && (!forUid || forUid === user.uid));
+  const canPayFromWallet = isOwnAccount && availableWalletBalance >= finalAmount;
+
+  const payFromWallet = async () => {
+    if (!user || !canPayFromWallet || walletBusy) return;
+    setWalletBusy(true); setError('');
+    try {
+      if (!walletKeyRef.current) walletKeyRef.current = crypto.randomUUID();
+      const r = await payWithPlatformWallet({
+        uid: user.uid,
+        plan: 'assistant',
+        idToken: await user.getIdToken(),
+        idempotencyKey: walletKeyRef.current,
+        promoCode: promo?.code,
+      });
+      walletKeyRef.current = '';
+      setReference(r.reference); setMessage(r.message); setStep('success');
+      toast({ title: 'تم الشراء من رصيد محفظتك ✅', description: r.message });
+    } catch (e) {
+      toast({ variant: 'destructive', title: 'تعذّر الدفع من رصيد المحفظة', description: workerErrorMessage(e) });
+    } finally { setWalletBusy(false); }
   };
 
   const createPayLink = async () => {
@@ -138,7 +189,24 @@ export default function PayPage() {
                 {whatsappButton}
               </div>
             </div>
-            <p className="text-center font-black text-muted-foreground">أو ادفع دلوقتي بالمحفظة:</p>
+            {isOwnAccount && (
+              <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-500/5 p-4">
+                <p className="flex items-center gap-2 font-black">
+                  <Wallet className="h-6 w-6 text-emerald-600" />
+                  ادفع من رصيد محفظتك على المنصة
+                </p>
+                <p className="mt-1 font-bold text-muted-foreground">
+                  رصيدك المتاح: <span className="font-black text-emerald-600">{availableWalletBalance} ج.م</span>
+                  {pendingWithdrawals > 0 ? ` (من أصل ${walletBalance} ج.م، و${pendingWithdrawals} ج.م في طلبات سحب قيد المراجعة)` : ''}
+                </p>
+                <Button type="button" onClick={payFromWallet} disabled={!canPayFromWallet || walletBusy || busy}
+                  className="mt-3 h-14 w-full rounded-2xl bg-emerald-600 text-lg font-black shadow-lg shadow-emerald-600/20 hover:bg-emerald-700">
+                  {walletBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Wallet className="ml-2 h-5 w-5" />}
+                  {walletBusy ? 'جاري الخصم والتفعيل…' : canPayFromWallet ? `اشتري بـ${finalAmount} ج.م من رصيدي` : 'رصيدك مش كافي للشراء من المحفظة'}
+                </Button>
+              </div>
+            )}
+            <p className="text-center font-black text-muted-foreground">أو ادفع دلوقتي بالمحفظة الإلكترونية:</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {WALLET_METHOD_LIST.map((m) => (
                 <Button key={m.id} type="button" variant={method === m.id ? 'default' : 'outline'} className="h-14 rounded-2xl font-black" onClick={() => setMethod(m.id)}>{m.name}</Button>

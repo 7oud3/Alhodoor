@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { doc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -35,6 +35,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import {
   createPayment,
+  payWithPlatformWallet,
   paymentStatus,
   normalizeEgyptianMobile,
   whatsAppHref,
@@ -71,6 +72,7 @@ interface UserProfile {
   hasAssistantPackage?: boolean;
   assistantExpiresAt?: unknown;
   shortLinksExpiresAt?: unknown;
+  walletBalance?: number;
   /** حقول قديمة محتملة قبل توحيد أسماء الاشتراك. */
   isFree?: boolean;
   plan?: string;
@@ -171,6 +173,9 @@ export default function PlansPage() {
   const [amount, setAmount] = useState(0);
   const [serverMessage, setServerMessage] = useState('');
   const [pollTimedOut, setPollTimedOut] = useState(false);
+  const [isWalletPaying, setIsWalletPaying] = useState(false);
+  const [pendingWithdrawals, setPendingWithdrawals] = useState(0);
+  const walletKeyRef = useRef('');
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollStartedAtRef = useRef(0);
@@ -184,6 +189,26 @@ export default function PlansPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userProfile?.phone]);
+
+  // طلبات السحب المعلّقة محجوزة من الرصيد، فالمتاح للشراء أقل من الرصيد الكلي.
+  useEffect(() => {
+    if (!user) { setPendingWithdrawals(0); return; }
+    const unsubscribe = onSnapshot(
+      query(collection(firestore, 'withdrawalRequests'), where('teacherId', '==', user.uid)),
+      (snapshot) => {
+        let total = 0;
+        snapshot.docs.forEach((d) => {
+          const data = d.data() as { amount?: unknown; status?: unknown };
+          if (!data.status || data.status === 'pending') {
+            total += typeof data.amount === 'number' && Number.isFinite(data.amount) ? data.amount : 0;
+          }
+        });
+        setPendingWithdrawals(total);
+      },
+      () => setPendingWithdrawals(0),
+    );
+    return unsubscribe;
+  }, [user, firestore]);
 
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -273,6 +298,34 @@ export default function PlansPage() {
     }
   };
 
+  const handleWalletPayment = async () => {
+    if (!user || isWalletPaying) return;
+    setIsWalletPaying(true);
+    try {
+      if (!walletKeyRef.current) walletKeyRef.current = crypto.randomUUID();
+      const result = await payWithPlatformWallet({
+        uid: user.uid,
+        plan: selectedPlan,
+        idToken: await user.getIdToken(),
+        idempotencyKey: walletKeyRef.current,
+      });
+      walletKeyRef.current = '';
+      setReference(result.reference);
+      setAmount(result.amount);
+      setServerMessage(result.message);
+      setStep('success');
+      toast({ title: 'تم الشراء من رصيد محفظتك ✅', description: result.message });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'تعذّر الدفع من رصيد المحفظة',
+        description: workerErrorMessage(error),
+      });
+    } finally {
+      setIsWalletPaying(false);
+    }
+  };
+
   const handleManualCheck = async () => {
     if (!reference || isChecking) return;
     setIsChecking(true);
@@ -339,6 +392,9 @@ export default function PlansPage() {
   const selectedDuration = selectedDays === 365 ? 'سنة كاملة' : '30 يوماً';
   const isRenewal = currentPlan === selectedPlan;
   const isSwitch = currentPlan !== 'free' && !isRenewal;
+  const walletBalance = typeof userProfile?.walletBalance === 'number' && Number.isFinite(userProfile.walletBalance) ? userProfile.walletBalance : 0;
+  const availableWalletBalance = Math.max(walletBalance - pendingWithdrawals, 0);
+  const canPayFromWallet = availableWalletBalance >= selected.price;
   const manualSubscribeHref = whatsAppHref(
     config.contactPhone,
     `أهلاً، أريد الاشتراك في ${selected.name} (${selected.price} ج.م لمدة ${selectedDuration}) في منصة الحضور.`,
@@ -670,6 +726,37 @@ export default function PlansPage() {
                   : `تبديل باقة: سيبدأ العمل بـ${selected.name} فور تأكيد الدفع، وتُضاف مدة الباقة (${selectedDuration}) إلى تاريخ انتهاء اشتراكك الحالي${expiresAt ? ` (${formatDate(expiresAt)})` : ''}.`}
               </div>
             )}
+
+            <div className="rounded-3xl border-2 border-emerald-500/40 bg-emerald-500/5 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 text-lg font-black">
+                    <Wallet className="h-6 w-6 text-emerald-600" />
+                    ادفع من رصيد محفظتك على المنصة
+                  </p>
+                  <p className="mt-1 font-bold text-muted-foreground">
+                    رصيدك المتاح: <span className="font-black text-emerald-600">{availableWalletBalance} ج.م</span>
+                    {pendingWithdrawals > 0 ? ` (من أصل ${walletBalance} ج.م، و${pendingWithdrawals} ج.م في طلبات سحب قيد المراجعة)` : ''}
+                  </p>
+                  {!canPayFromWallet && (
+                    <p className="mt-1 font-bold text-muted-foreground">
+                      الرصيد مش كافي لشراء الباقة ({selected.price} ج.م)، ادفع بالمحفظة الإلكترونية تحت.
+                    </p>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  onClick={handleWalletPayment}
+                  disabled={!canPayFromWallet || isWalletPaying || isCreating}
+                  className="h-14 gap-2 rounded-2xl bg-emerald-600 px-6 text-lg font-black shadow-lg shadow-emerald-600/20 hover:bg-emerald-700"
+                >
+                  {isWalletPaying ? <Loader2 className="h-5 w-5 animate-spin" /> : <Wallet className="h-5 w-5" />}
+                  {isWalletPaying ? 'جاري الخصم والتفعيل…' : `اشتري بـ${selected.price} ج.م من رصيدي`}
+                </Button>
+              </div>
+            </div>
+
+            <p className="text-center font-black text-muted-foreground">أو ادفع بالمحفظة الإلكترونية:</p>
 
             <fieldset className="space-y-3">
               <legend className="mb-3 text-base font-black">اختر المحفظة</legend>
