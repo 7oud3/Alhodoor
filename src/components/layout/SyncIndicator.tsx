@@ -41,7 +41,7 @@ export default function SyncIndicator() {
             "rounded-full gap-1.5 px-3 py-1 font-bold border-emerald-200 transition-all duration-500",
             isSyncing ? "bg-blue-50 text-blue-600 border-blue-200" : "bg-emerald-50 text-emerald-600"
           )}
-          title={lastSync ? `آخر رفع: ${lastSync.toLocaleTimeString('ar-EG')}` : 'التحديث اللحظي شغال'}
+          title={lastSync ? `آخر رفع: ${lastSync.toLocaleTimeString('ar-EG')} — التحديث التلقائي كل دقيقة` : 'التحديث التلقائي كل دقيقة'}
         >
           {isSyncing ? (
             <>
@@ -51,7 +51,7 @@ export default function SyncIndicator() {
           ) : (
             <>
               <CheckCircle2 className="h-3 w-3" />
-              <span className="text-[10px]">تحديث لحظي</span>
+              <span className="text-[10px]">تحديث كل دقيقة</span>
             </>
           )}
         </Badge>
