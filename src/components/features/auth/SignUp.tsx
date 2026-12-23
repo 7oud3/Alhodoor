@@ -37,6 +37,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { uploadImage, deleteImage, workerErrorMessage } from "@/lib/worker";
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 import { ShieldCheck, QrCode, BarChart3, Sparkles, Lock } from "lucide-react";
 
 const formSchema = z.object({
@@ -125,6 +126,7 @@ export default function SignUp() {
           lastLogin: serverTimestamp(),
       });
 
+      notifyPlatformEvent('signup', `الاسم: ${values.displayName}`);
       signupDoneRef.current = true;
       toast({
         title: "تم إنشاء الحساب بنجاح",
@@ -149,6 +151,7 @@ export default function SignUp() {
 
     try {
       await signInWithPopup(auth, provider);
+      notifyPlatformEvent('signup', 'تسجيل عبر جوجل');
       toast({
         title: "تم التسجيل بنجاح",
         description: `مرحباً بك في نظام ${config.appName} عبر جوجل.`,

@@ -43,6 +43,7 @@ import {
   WALLET_METHODS,
   type WalletMethod,
 } from '@/lib/worker';
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 
 /**
  * محفظة المدرس.
@@ -300,6 +301,7 @@ export default function WalletPage() {
         status: 'pending',
         createdAt: serverTimestamp(),
       });
+      notifyPlatformEvent('withdrawal_requested', `المبلغ: ${amount} جنيه — الصافي: ${withdrawNet} جنيه — ${WALLET_METHODS[method].name}`);
       void createNotification(firestore, user.uid, {
         title: 'تم استلام طلب السحب',
         body: `طلب سحب ${formatMoney(amount)} إلى ${WALLET_METHODS[method].name} قيد المراجعة، وهنبلغك هنا أول ما يتحدث.`,

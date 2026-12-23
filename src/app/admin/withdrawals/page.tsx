@@ -1,4 +1,5 @@
 'use client';
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { collection, doc, increment, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
@@ -60,6 +61,7 @@ export default function AdminWithdrawalsPage() {
       } else {
         await updateDoc(doc(firestore, 'withdrawalRequests', r.id), { status, reviewedAt: serverTimestamp(), reviewedBy: user?.email });
       }
+      notifyPlatformEvent('withdrawal_reviewed', `الحالة: ${status} — المبلغ: ${Number(r.amount)} جنيه`);
       void createNotification(firestore, r.teacherId, {
         title: status === 'paid' ? 'تم إرسال فلوس السحب' : status === 'approved' ? 'تم اعتماد طلب السحب' : 'تم رفض طلب السحب',
         body: status === 'paid'

@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Star, SendHorizontal } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 
 export default function ReviewPopup() {
   const { user } = useUser();
@@ -43,6 +44,7 @@ export default function ReviewPopup() {
 
     // 1. إضافة التقييم (غير بانتظار)
     addDocumentNonBlocking(collection(firestore, 'reviews'), reviewData);
+    notifyPlatformEvent('review_submitted', `التقييم: ${rating} من 5`);
     
     // 2. مسح الإذن (غير بانتظار)
     deleteDocumentNonBlocking(doc(firestore, 'reviewPermissions', user.uid));
