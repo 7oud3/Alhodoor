@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { CheckCircle2, Loader2, MessageCircle, ShieldCheck, Wallet, XCircle } from 'lucide-react';
+import { CheckCircle2, Copy, Link2, Loader2, MessageCircle, Share2, ShieldCheck, Wallet, XCircle } from 'lucide-react';
 import { WALLET_METHOD_LIST, createPayment, normalizeEgyptianMobile, paymentStatus, workerErrorMessage, type WalletMethod } from '@/lib/worker';
 
 const SUPPORT_WHATSAPP = '201550729858';
@@ -24,6 +24,10 @@ export default function PayPage() {
   const [reference, setReference] = useState('');
   const [message, setMessage] = useState('');
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [forUid, setForUid] = useState('');
+  const [payLink, setPayLink] = useState('');
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setForUid(new URLSearchParams(window.location.search).get('for') || ''); }, []);
 
   const stop = useCallback(() => { if (timer.current) clearInterval(timer.current); timer.current = null; }, []);
   useEffect(() => stop, [stop]);
@@ -38,12 +42,13 @@ export default function PayPage() {
   }, [stop]);
 
   const pay = async () => {
-    if (!user || busy) return;
+    const payerUid = forUid || user?.uid;
+    if (!payerUid || busy) return;
     const normalized = normalizeEgyptianMobile(number);
     if (!normalized) { setError('أدخل رقم محفظة مصري صحيح مكوّناً من 11 رقماً يبدأ بـ 01.'); return; }
     setError(''); setBusy(true);
     try {
-      const r = await createPayment({ uid: user.uid, plan: 'assistant', number: normalized, method });
+      const r = await createPayment({ uid: payerUid, plan: 'assistant', number: normalized, method });
       setReference(r.reference); setMessage(r.message); setStep('waiting');
       timer.current = setInterval(() => void check(r.reference), 10000);
       void check(r.reference);
@@ -52,6 +57,18 @@ export default function PayPage() {
     } finally { setBusy(false); }
   };
 
+  const createPayLink = async () => {
+    if (!user) return;
+    const link = `${window.location.origin}/pay?for=${encodeURIComponent(user.uid)}`;
+    setPayLink(link);
+    try { await navigator.clipboard.writeText(link); setCopied(true); toast({ title: 'رابط الدفع اتنسخ ✅', description: 'ابعته لأي حد يدفعلك باقة المساعد.' }); }
+    catch { toast({ title: 'رابط الدفع جاهز', description: 'انسخه من تحت وشاركه.' }); }
+  };
+  const sharePayLink = async () => {
+    const link = payLink || `${window.location.origin}/pay?for=${encodeURIComponent(user?.uid || '')}`;
+    if (navigator.share) { try { await navigator.share({ title: 'رابط دفع الحضور', text: 'ادفع باقة المساعد البشري في منصة الحضور من الرابط ده:', url: link }); } catch { /* اتلغت المشاركة */ } }
+    else void createPayLink();
+  };
   const whatsappText = encodeURIComponent(`أهلاً، عايز أدفع باقة المساعد البشري (100 ج.م) في منصة الحضور.${reference ? ` الرقم المرجعي: ${reference}` : ''}${user?.email ? ` حسابي: ${user.email}` : ''}`);
   const whatsappButton = (
     <Button asChild className="h-12 w-full rounded-xl bg-[#25D366] font-black text-white hover:bg-[#1eb85a]">
@@ -62,7 +79,7 @@ export default function PayPage() {
   );
 
   if (isUserLoading) return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>;
-  if (!user) return (
+  if (!user && !forUid) return (
     <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
       <ShieldCheck className="h-16 w-16 text-amber-500" />
       <h1 className="text-2xl font-black">سجّل دخولك الأول عشان تدفع</h1>
@@ -81,6 +98,26 @@ export default function PayPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {step === 'choose' && (<>
+            {forUid && !user && <p className="rounded-xl bg-primary/10 p-3 text-center font-black text-primary">أنت بتدفع باقة المساعد لحساب معلم على منصة الحضور</p>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border-2 border-primary/30 p-4 text-center">
+                <Link2 className="mx-auto mb-2 h-8 w-8 text-primary" />
+                <p className="mb-1 font-black">إنشاء رابط دفع</p>
+                <p className="mb-3 text-sm font-bold text-muted-foreground">اعمل رابط وشاركه، وأي حد يفتحه يقدر يدفعلك.</p>
+                <div className="flex gap-2">
+                  <Button type="button" onClick={createPayLink} disabled={!user} className="h-11 flex-1 rounded-xl font-black"><Copy className="ml-1 h-4 w-4" /> {copied ? 'اتنسخ ✅' : 'انسخ الرابط'}</Button>
+                  <Button type="button" variant="outline" onClick={sharePayLink} disabled={!user} className="h-11 rounded-xl font-black"><Share2 className="h-4 w-4" /></Button>
+                </div>
+                {payLink && <p dir="ltr" className="mt-2 break-all text-xs font-bold text-muted-foreground">{payLink}</p>}
+              </div>
+              <div className="rounded-2xl border-2 border-[#25D366]/40 p-4 text-center">
+                <MessageCircle className="mx-auto mb-2 h-8 w-8 text-[#25D366]" />
+                <p className="mb-1 font-black">الدفع عبر واتساب</p>
+                <p className="mb-3 text-sm font-bold text-muted-foreground">كلّم الدعم على واتساب وادفع من خلاله مباشرة.</p>
+                {whatsappButton}
+              </div>
+            </div>
+            <p className="text-center font-black text-muted-foreground">أو ادفع دلوقتي بالمحفظة:</p>
             <div className="grid grid-cols-3 gap-2">
               {WALLET_METHOD_LIST.map((m) => (
                 <Button key={m.id} type="button" variant={method === m.id ? 'default' : 'outline'} className="h-12 rounded-xl font-black" onClick={() => setMethod(m.id)}>{m.name}</Button>
@@ -116,7 +153,7 @@ export default function PayPage() {
               <Button className="h-11 rounded-xl font-black" onClick={() => setStep('choose')}>حاول تاني</Button>
             </div>
           )}
-          <div className="border-t pt-4">{whatsappButton}</div>
+          {step !== 'choose' && <div className="border-t pt-4">{whatsappButton}</div>}
           <p className="text-center text-sm font-bold text-muted-foreground">للسحب من رصيدك روح <button className="text-primary underline" onClick={() => router.push('/wallet')}>المحفظة</button></p>
         </CardContent>
       </Card>
