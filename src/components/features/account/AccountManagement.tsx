@@ -2,6 +2,7 @@
 'use client';
 
 import { useUser, useAuth, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { uploadImage } from '@/lib/worker';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -197,24 +198,14 @@ export default function AccountManagement() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!user) return;
     setIsUploading(true);
-    const body = new FormData();
-    body.append('image', file);
-
     try {
-        const res = await fetch('https://api.imgbb.com/1/upload?key=d015dd34e005b5dd56d68d2fe147c267', {
-            method: 'POST',
-            body
-        });
-        const result = await res.json();
-        if (result.success) {
-            form.setValue('photoURL', result.data.url, { shouldValidate: true });
-            toast({ title: "تم رفع الصورة بنجاح" });
-        } else {
-            toast({ variant: "destructive", title: "فشل الرفع" });
-        }
-    } catch (err) {
-        toast({ variant: "destructive", title: "خطأ في الاتصال بالخادم" });
+        const url = await uploadImage({ file, uid: user.uid });
+        form.setValue('photoURL', url, { shouldValidate: true });
+        toast({ title: "تم رفع الصورة بنجاح" });
+    } catch (err: any) {
+        toast({ variant: "destructive", title: "فشل الرفع", description: err?.message || "خطأ في الاتصال بالخادم" });
     } finally {
         setIsUploading(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
