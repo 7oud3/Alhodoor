@@ -2,7 +2,7 @@
  * مدونة الحضور من JSON بلوجر (blog.alhodoor.site) وتتعرض داخل المنصة
  * بنفس المحتوى المكتوب لكن بـCSS المنصة، زي نظام NodeLink.
  */
-export const BLOG_BASE = 'https://blog.alhodoor.site';
+export const BLOG_BASE = 'https://alhodoor.blogspot.com';
 
 export interface BlogEntry {
   id: string;
