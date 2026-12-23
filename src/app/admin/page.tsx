@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useAllUsers } from '@/hooks/use-app-data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
+import AdminControls from '@/components/admin/AdminControls';
 
 export default function AdminPage() {
   const router = useRouter();
@@ -113,6 +114,7 @@ export default function AdminPage() {
             <TabsList className="bg-slate-100 p-1.5 rounded-2xl mb-8 w-full flex overflow-x-auto justify-start h-auto gap-1">
                 <TabsTrigger value="users" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">إدارة المعلمين</TabsTrigger>
                 <TabsTrigger value="deletions" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">طلبات حذف الحساب ({deletionRequests.length})</TabsTrigger>
+                <TabsTrigger value="controls" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">تحكم موسع</TabsTrigger>
                 <TabsTrigger value="teacher-uids" className="rounded-xl px-8 py-3 font-black flex-1 sm:flex-initial">سجلات البيانات</TabsTrigger>
             </TabsList>
             
@@ -151,6 +153,7 @@ export default function AdminPage() {
                     </div>
                 )}
             </TabsContent>
+            <TabsContent value="controls"><AdminControls users={users} /></TabsContent>
             <TabsContent value="teacher-uids">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     {users.filter(u => !u.isAssistant).map(u => (
