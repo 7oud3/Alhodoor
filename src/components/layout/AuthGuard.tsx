@@ -11,7 +11,6 @@ import { signOut, deleteUser } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { ADMIN_EMAILS } from "@/lib/constants";
-import SplashScreen from "./SplashScreen";
 import PhoneSetupPopup from "../features/account/PhoneSetupPopup";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -78,9 +77,8 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }, [user, firestore, deletionRequest]);
 
-  if (isUserLoading || (user && isProfileLoading) || isFinalizingDeletion) {
-    return <SplashScreen />;
-  }
+  // بدون شاشة تحميل ابتدائية بطلب محمود: المحتوى يظهر مباشرة.
+  if (isFinalizingDeletion) return null;
 
   const isSuperAdmin = !!user?.email && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(user.email.toLowerCase());
 

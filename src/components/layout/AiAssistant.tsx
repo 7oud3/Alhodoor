@@ -57,6 +57,43 @@ const FEATURE_EXAMPLES: Record<AiFeature, string> = {
   general: 'كيف أتابع الطلاب المتأخرين في دفع المصروفات هذا الشهر؟',
 };
 
+
+/** تنسيق رد الـAI بشكل نضيف من غير رموز markdown ظاهرة. */
+function renderInline(text: string, keyPrefix: string) {
+  const clean = text.replace(/`([^`]*)`/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+  return clean.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**') ? (
+      <strong key={`${keyPrefix}-${i}`} className="font-black">{part.slice(2, -2).replace(/\*/g, '')}</strong>
+    ) : (
+      <span key={`${keyPrefix}-${i}`}>{part.replace(/\*/g, '')}</span>
+    ),
+  );
+}
+
+function FormattedMessage({ content }: { content: string }) {
+  const lines = content.split('\n');
+  return (
+    <div className="space-y-1.5 leading-relaxed">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return null;
+        if (/^#{1,6}\s/.test(line)) {
+          return <p key={i} className="pt-1 text-base font-black">{renderInline(line.replace(/^#{1,6}\s*/, ''), `h${i}`)}</p>;
+        }
+        if (/^[-•]\s/.test(line) || /^\d+[.)]\s/.test(line)) {
+          return (
+            <p key={i} className="flex gap-2">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-current opacity-60" />
+              <span>{renderInline(line.replace(/^[-•]\s*/, '').replace(/^\d+[.)]\s*/, ''), `l${i}`)}</span>
+            </p>
+          );
+        }
+        return <p key={i}>{renderInline(line.replace(/^>+\s*/, ''), `p${i}`)}</p>;
+      })}
+    </div>
+  );
+}
+
 export default function AiAssistant() {
   const router = useRouter();
   const { user, isUserLoading } = useUser();
@@ -253,7 +290,7 @@ export default function AiAssistant() {
                           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-100 dark:border-slate-800 rounded-tl-none',
                       )}
                     >
-                      <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>
+                      {message.role === 'assistant' ? <FormattedMessage content={message.content} /> : <p className="whitespace-pre-wrap leading-relaxed">{message.content}</p>}
                     </div>
                     {message.role === 'assistant' && (
                       <button
