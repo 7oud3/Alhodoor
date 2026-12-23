@@ -2,7 +2,6 @@
  * مدونة الحضور من JSON بلوجر (blog.alhodoor.site) وتتعرض داخل المنصة
  * بنفس المحتوى المكتوب لكن بـCSS المنصة، زي نظام NodeLink.
  */
-const BLOG_BASE = 'https://alhodoor.blogspot.com';
 
 export interface BlogEntry {
   id: string;
@@ -69,7 +68,7 @@ function parseFeed(data: any): BlogEntry[] {
 }
 
 async function fetchFeed(path: string): Promise<BlogEntry[]> {
-  const res = await fetch(`${BLOG_BASE}${path}`, { cache: 'no-store' });
+  const res = await fetch(`/api/blog?path=${encodeURIComponent(path)}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('blog feed failed');
   return parseFeed(await res.json());
 }
