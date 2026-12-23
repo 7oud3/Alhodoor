@@ -16,6 +16,8 @@ import {
   LogIn,
   LogOut,
   MoreHorizontal,
+  PanelRightClose,
+  PanelRightOpen,
   Search,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -52,7 +54,7 @@ import { Button } from '@/components/ui/button';
 type NavItem = { name: string; href: string; icon: React.ElementType };
 
 const NAV_ITEMS: NavItem[] = [
-  { name: 'الرئيسية', href: '/', icon: LayoutGrid },
+  { name: 'لوحة التحكم', href: '/dashboard', icon: LayoutGrid },
   { name: 'الطلاب', href: '/students', icon: Users },
   { name: 'الحضور', href: '/attendance', icon: ClipboardList },
   { name: 'المدفوعات', href: '/payments', icon: Wallet },
@@ -65,7 +67,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 const MOBILE_ITEMS: NavItem[] = [
-  { name: 'الرئيسية', href: '/', icon: HomeIcon },
+  { name: 'لوحة التحكم', href: '/dashboard', icon: HomeIcon },
   { name: 'الحضور', href: '/attendance', icon: CalendarCheck },
   { name: 'الطلاب', href: '/students', icon: Users },
   { name: 'المدفوعات', href: '/payments', icon: Wallet },
@@ -85,6 +87,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [time, setTime] = React.useState<Date | null>(null);
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [sidebarOpen, setSidebarOpen] = React.useState(true);
+  React.useEffect(() => {
+    const saved = window.localStorage.getItem('alhodoor-sidebar');
+    if (saved) setSidebarOpen(saved === 'open');
+  }, []);
+  const toggleSidebar = () => {
+    setSidebarOpen((v) => {
+      window.localStorage.setItem('alhodoor-sidebar', v ? 'closed' : 'open');
+      return !v;
+    });
+  };
 
   const userDocRef = useMemoFirebase(
     () => (user ? doc(firestore, 'users', user.uid) : null),
@@ -130,6 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // صفحات الدخول وبوابة الأهل بدون شل (كما كان، + /auth/)
   const isAuthPage =
+    pathname === '/' ||
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname === '/forgot-password' ||
@@ -177,15 +191,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-background font-body text-foreground" dir="rtl">
       {/* ---------- الشريط الجانبي الكحلي (ديسكتوب) ---------- */}
-      <aside className="sidebar-navy sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col lg:flex">
+      <aside className={cn("sidebar-navy sticky top-0 hidden h-screen shrink-0 flex-col transition-all duration-300 lg:flex", sidebarOpen ? "w-[264px]" : "w-[84px]")}>
         <Link href="/" className="flex items-center gap-3 px-6 pb-5 pt-7">
           {logo}
-          <span className="min-w-0">
-            <span className="block truncate text-2xl font-black leading-tight text-white">
-              {config.appName}
+          {sidebarOpen && (
+            <span className="min-w-0">
+              <span className="block truncate text-2xl font-black leading-tight text-white">
+                {config.appName}
+              </span>
+              <span className="block text-xs font-semibold text-sky-200/80">منصة إدارة الحضور</span>
             </span>
-            <span className="block text-xs font-semibold text-sky-200/80">منصة إدارة الحضور</span>
-          </span>
+          )}
         </Link>
 
         <nav aria-label="التنقل الرئيسي" className="flex-1 space-y-1 overflow-y-auto px-4 pb-4">
@@ -204,13 +220,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <item.icon className="h-5 w-5 shrink-0" />
-                {item.name}
+                {sidebarOpen && item.name}
               </Link>
             );
           })}
         </nav>
 
-        <div className="space-y-4 px-4 pb-6">
+        <div className={cn("space-y-4 px-4 pb-6", !sidebarOpen && "hidden")}>
           <div className="rounded-3xl border border-sky-300/20 bg-white/[0.06] p-4 backdrop-blur">
             <p className="flex items-center gap-2 font-black text-white">
               <CalendarDays className="h-5 w-5 text-sky-300" />
@@ -264,6 +280,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
           <div className="mx-auto flex h-[72px] w-full max-w-screen-2xl items-center gap-3 px-4 sm:px-6">
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarOpen ? 'إغلاق القائمة الجانبية' : 'فتح القائمة الجانبية'}
+              className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-card shadow-sm transition-colors hover:bg-muted/60 lg:flex"
+            >
+              {sidebarOpen ? <PanelRightClose className="h-5 w-5" /> : <PanelRightOpen className="h-5 w-5" />}
+            </button>
             {/* شعار الموبايل/التابلت (السايدبار مخفي) */}
             <Link href="/" className="flex items-center gap-2.5 lg:hidden">
               {logo}
@@ -330,7 +354,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {[
-                      { name: 'الرئيسية', href: '/', icon: HomeIcon },
+                      { name: 'لوحة التحكم', href: '/dashboard', icon: HomeIcon },
                       { name: 'أرشيف الطلاب العام', href: '/archive', icon: Archive },
                       { name: 'الإعدادات', href: '/settings', icon: SettingsIcon },
                     ].map((item) => (
