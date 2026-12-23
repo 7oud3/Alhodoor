@@ -21,7 +21,7 @@ import {
 import { ref, set } from "firebase/database";
 import { format, parse, startOfMonth, addMonths, isBefore, isSameMonth } from 'date-fns';
 import { useAdmin } from "@/hooks/use-admin";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 
 /**
  * دالة ذكية لحساب كافة الشهور المطلوبة من مجموعة فترات زمنية
@@ -311,4 +311,69 @@ export function useStudentIdSettings() {
     await setDoc(ref, { studentIdType }, { merge: true });
   };
   return { studentIdType: profile?.studentIdType || 'numbers', setStudentIdType, isLoading };
+}
+
+/** رفع بيانات كل الطلاب إلى بوابة الأهل دفعة واحدة */
+export async function syncAllStudentsPortal(firestore: any, rtdb: any, teacherId: string) {
+  if (!firestore || !rtdb || !teacherId) return { ok: 0, total: 0 };
+  const snap = await getDocs(collection(firestore, `users/${teacherId}/students`));
+  let ok = 0;
+  for (const d of snap.docs) {
+    if (await syncStudentPortal(firestore, rtdb, teacherId, d.id)) ok++;
+  }
+  return { ok, total: snap.docs.length };
+}
+
+/**
+ * مزامنة حية: طول ما المعلم فاتح حسابه، أي جديد في الطلاب/الحضور/
+ * المدفوعات/الامتحانات/إعدادات الرسوم بيترفع تلقائياً لبوابة الأهل،
+ * مع إمكانية الرفع اليدوي للكل في أي وقت.
+ */
+export function useLivePortalSync() {
+  const firestore = useFirestore();
+  const rtdb = useDatabase();
+  const { user } = useUser();
+  const targetUid = useTargetUid();
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState<Date | null>(null);
+  const runningRef = useRef(false);
+  const dirtyRef = useRef(false);
+
+  const syncAll = useCallback(async () => {
+    if (!firestore || !rtdb || !targetUid) return { ok: 0, total: 0 };
+    if (runningRef.current) { dirtyRef.current = true; return { ok: 0, total: 0 }; }
+    runningRef.current = true;
+    setIsSyncing(true);
+    try {
+      let result = await syncAllStudentsPortal(firestore, rtdb, targetUid);
+      while (dirtyRef.current) {
+        dirtyRef.current = false;
+        result = await syncAllStudentsPortal(firestore, rtdb, targetUid);
+      }
+      setLastSync(new Date());
+      return result;
+    } finally {
+      runningRef.current = false;
+      setIsSyncing(false);
+    }
+  }, [firestore, rtdb, targetUid]);
+
+  useEffect(() => {
+    if (!firestore || !rtdb || !user || !targetUid) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { syncAll(); }, 1500);
+    };
+    const unsubs = [
+      onSnapshot(collection(firestore, `users/${targetUid}/students`), schedule, () => {}),
+      onSnapshot(collection(firestore, `users/${targetUid}/attendance`), schedule, () => {}),
+      onSnapshot(collection(firestore, `users/${targetUid}/payments`), schedule, () => {}),
+      onSnapshot(collection(firestore, `users/${targetUid}/exams`), schedule, () => {}),
+      onSnapshot(doc(firestore, `users/${targetUid}/config`, 'payments'), schedule, () => {}),
+    ];
+    return () => { if (timer) clearTimeout(timer); unsubs.forEach(u => u()); };
+  }, [firestore, rtdb, user, targetUid, syncAll]);
+
+  return { syncAll, isSyncing, lastSync };
 }
