@@ -61,7 +61,7 @@ const PLAN_ICONS: Record<PlanId, LucideIcon> = {
 
 interface UserProfile {
   phone?: string;
-  /** الحقول التي يكتبها الـ Worker بعد تأكيد دفع Sha7nawy. */
+  /** الحقول التي يكتبها الـ Worker بعد تأكيد الدفع بالمحفظة. */
   subscriptionPlan?: string;
   subscriptionStatus?: string;
   hasAssistantPackage?: boolean;
@@ -357,8 +357,8 @@ export default function PlansPage() {
           </div>
           <PageHeaderDescription>
             باقتان واضحتان: المجانية فيها تحكم كامل وكل مميزات المنصة، والمدفوعة بـ100 ج.م
-            تضيف مساعداً بشرياً يدير معاك لمدة 30 يوماً — والدفع من محفظتك الإلكترونية عبر
-            Sha7nawy والتفعيل تلقائي بعد التأكيد.
+            تضيف مساعداً بشرياً يدير معاك لمدة 30 يوماً — والدفع من محفظتك الإلكترونية
+            والتفعيل تلقائي بعد التأكيد.
           </PageHeaderDescription>
         </PageHeader>
         <Button
@@ -560,7 +560,7 @@ export default function PlansPage() {
               </table>
             </div>
             <p className="text-sm font-semibold leading-relaxed text-muted-foreground">
-              الدفع متاح بفودافون كاش وأورانج كاش واتصالات كاش عبر بوابة Sha7nawy. عند التجديد
+              الدفع متاح بفودافون كاش وأورانج كاش واتصالات كاش. عند التجديد
               تُضاف 30 يوماً إلى تاريخ انتهاء اشتراكك الحالي، والمجانية تفضل شغالة بكل مميزاتها حتى لو ما جددتش المساعد.
             </p>
           </section>
@@ -595,7 +595,7 @@ export default function PlansPage() {
                   <span className="font-black text-primary">
                     {selected.price} ج.م لمدة 30 يوماً
                   </span>{' '}
-                  عبر Sha7nawy
+                  بالمحفظة الإلكترونية
                 </p>
               </div>
             </div>
@@ -730,7 +730,7 @@ export default function PlansPage() {
                 <span dir="ltr" className="font-mono font-black">
                   {normalizeEgyptianMobile(number) || number}
                 </span>{' '}
-                عبر {WALLET_METHODS[method].name} (Sha7nawy). أكّد العملية الآن وسيُفعَّل اشتراكك
+                عبر {WALLET_METHODS[method].name}. أكّد العملية الآن وسيُفعَّل اشتراكك
                 تلقائياً.
               </p>
             </div>

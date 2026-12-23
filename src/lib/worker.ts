@@ -13,7 +13,7 @@
  *  - POST /upload       multipart { file, uid }              -> { ok, url }
  *  - POST /delete-image { url }                              -> { ok }
  *
- * الدفع نفسه يتم عبر بوابة Sha7nawy من جهة الـ Worker؛ الواجهة لا ترى أي مفتاح.
+ * الدفع نفسه يتم عبر بوابة الدفع من جهة الـ Worker؛ الواجهة لا ترى أي مفتاح.
  */
 
 const DEFAULT_WORKER_URL = 'https://alhodoor.7oud3-me.workers.dev';
