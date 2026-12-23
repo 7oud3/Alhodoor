@@ -18,6 +18,7 @@ import {
   Banknote,
   Clock3,
   Loader2,
+  MessageCircle,
   Phone,
   Percent,
   ShieldCheck,
@@ -500,8 +501,13 @@ export default function WalletPage() {
               {isSubmitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowDownToLine className="h-5 w-5" />}
               {isSubmitting ? 'جاري إرسال الطلب…' : 'إرسال طلب السحب'}
             </Button>
+            <Button asChild className="w-full h-14 rounded-2xl font-black text-lg gap-2 bg-[#25D366] text-white shadow-lg shadow-[#25D366]/25 hover:bg-[#1eb85a]">
+              <a href={`https://wa.me/201550729858?text=${encodeURIComponent(`أهلاً، عايز أسحب من رصيدي في منصة الحضور.${amountInput ? ` المبلغ: ${amountInput} ج.م.` : ''} طريقة الاستلام: ${WALLET_METHODS[method].name}.${number ? ` رقم المحفظة: ${number}.` : ''}${user?.email ? ` حسابي: ${user.email}` : ''}`)}`} target="_blank" rel="noopener noreferrer">
+                <MessageCircle className="h-5 w-5" /> السحب عبر واتساب الدعم
+              </a>
+            </Button>
             <p className="text-xs font-bold text-slate-400 leading-relaxed text-center">
-              يُراجع طلب السحب من إدارة المنصة ثم يُحوَّل المبلغ إلى محفظتك. تأكد من صحة الرقم قبل الإرسال.
+              اسحب بطلب من هنا عبر طرق الدفع، أو كلّم الدعم على واتساب. يُراجع طلب السحب من إدارة المنصة ثم يُحوَّل المبلغ إلى محفظتك.
             </p>
           </CardContent>
         </Card>
