@@ -202,6 +202,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // أكواد الخصم: الأدمن بس يديرها ويقرأها.
+    match /promoCodes/{id} {
+      allow read, write: if isAdmin();
+    }
+
     match /feePayments/{id} {
       allow read: if isOwner() || (
         request.auth != null &&
