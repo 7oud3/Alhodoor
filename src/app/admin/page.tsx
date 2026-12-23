@@ -259,6 +259,7 @@ function UserCard({ user, toggleBlock, toggleVerify, isSuperAdmin, toggleRole }:
                   <Badge className="rounded-full font-black">{isMainAdmin ? 'الأدمن الرئيسي' : 'أدمن'}</Badge>
                 )}
                 <div className="flex flex-col gap-2 w-full pt-2 border-t border-dashed">
+                <Button asChild className="w-full rounded-xl font-black h-10 text-[11px]"><Link href={`/admin/teacher/${user.id}`}>التحكم الكامل والإحصائيات</Link></Button>
                 {isSuperAdmin && !isMainAdmin && (
                   <Button variant="outline" onClick={toggleRole} className="w-full rounded-xl font-black h-9 text-[10px] border-amber-300">
                     {user.role === 'admin' ? 'تنزيل لمستخدم' : 'ترقية لأدمن'}
