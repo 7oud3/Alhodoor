@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'الحضور',
     description: 'منصة المعلم المتكاملة لإدارة الطلاب والحضور والمدفوعات',
-    images: [{ url: '/favicon.svg' }],
+    images: [{ url: '/logo.svg' }],
   },
 };
 
