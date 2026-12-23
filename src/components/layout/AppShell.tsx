@@ -153,12 +153,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === '/blog' ||
     pathname?.startsWith('/blog/') ||
     pathname?.startsWith('/pages/') ||
-    pathname === '/pay';
+    pathname === '/pay' ||
+    // صفحة الأدمن تفتح نظام الأدمن فقط، بدون شل المعلم أو أي إضافة
+    pathname === '/admin' ||
+    pathname?.startsWith('/admin/');
 
   if (isAuthPage) {
+    const isAdminPage = pathname === '/admin' || pathname?.startsWith('/admin/');
     return (
       <div className="min-h-screen bg-background font-body text-foreground" dir="rtl">
-        {children}
+        {isAdminPage ? <div className="py-6">{children}</div> : children}
       </div>
     );
   }

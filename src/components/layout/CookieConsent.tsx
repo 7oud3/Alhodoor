@@ -5,10 +5,12 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { useAppConfig } from '@/hooks/use-app-config';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 export default function CookieConsent() {
   const [isVisible, setIsVisible] = useState(false);
   const { config } = useAppConfig();
+  const pathname = usePathname();
 
   useEffect(() => {
     const hasAccepted = localStorage.getItem('cookie-accepted');
@@ -24,7 +26,8 @@ export default function CookieConsent() {
     setIsVisible(false);
   };
 
-  if (!isVisible) return null;
+  // نظام الأدمن يفتح لوحده بدون أي إضافة
+  if (!isVisible || pathname === '/admin' || pathname?.startsWith('/admin/')) return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-[100] max-w-[320px] w-full animate-in fade-in slide-in-from-bottom-6 duration-700">
