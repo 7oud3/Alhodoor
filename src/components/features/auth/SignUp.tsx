@@ -210,7 +210,7 @@ export default function SignUp() {
       <main className="relative flex items-center justify-center p-4 sm:p-8 overflow-hidden">
         <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl dark:bg-sky-400/10" />
         <div className="absolute top-5 inset-x-5 flex items-center justify-between z-10">
-          <Link href="/" className="text-muted-foreground hover:text-foreground font-black text-xs tracking-wide transition-colors">العودة للرئيسية</Link>
+          <Button asChild variant="outline" className="h-11 rounded-full px-5 font-black text-xs bg-card/80 backdrop-blur shadow-sm"><Link href="/">العودة للرئيسية</Link></Button>
           <ModeToggle />
         </div>
       <Card className="relative w-full max-w-lg mx-auto rounded-[2rem] border shadow-2xl shadow-slate-900/10 dark:shadow-black/40 overflow-hidden animate-in fade-in slide-in-from-bottom-8 duration-700">
@@ -227,6 +227,10 @@ export default function SignUp() {
           </div>
         </CardHeader>
         <CardContent className="pt-6 px-8 pb-10">
+          <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="التنقل بين الدخول وإنشاء الحساب">
+            <Button asChild variant="ghost" className="h-12 rounded-xl font-black text-muted-foreground hover:bg-background hover:text-foreground"><Link href="/login">تسجيل الدخول</Link></Button>
+            <Button type="button" aria-current="page" className="h-12 rounded-xl font-black shadow-sm">إنشاء حساب</Button>
+          </div>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -414,12 +418,11 @@ export default function SignUp() {
             </form>
           </Form>
           
-          <div className="mt-10 text-center text-xs font-bold border-t border-border pt-8 flex flex-col gap-2">
-            <span className="text-muted-foreground">لديك حساب بالفعل؟</span>
-            <Link href="/login" className="text-primary hover:text-foreground flex items-center justify-center gap-2 transition-all group">
-              سجل دخولك من هنا
-              <ArrowRight className="h-4 w-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
-            </Link>
+          <div className="mt-10 border-t border-border pt-8 text-center">
+            <p className="mb-3 text-sm font-bold text-muted-foreground">لديك حساب بالفعل؟</p>
+            <Button asChild variant="outline" className="h-14 w-full rounded-2xl border-2 font-black gap-2 hover:border-primary hover:bg-primary/5 active:scale-[0.98]">
+              <Link href="/login">تسجيل الدخول لحسابك<ArrowRight className="h-4 w-4 rotate-180" /></Link>
+            </Button>
           </div>
         </CardContent>
       </Card>
