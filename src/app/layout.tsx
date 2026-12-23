@@ -17,14 +17,14 @@ export const metadata: Metadata = {
   robots: 'index, follow',
   icons: {
     icon: [
-      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: 'any' },
-      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '16x16' },
-      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '32x32' },
-      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '192x192' },
-      { url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '512x512' },
+      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: 'any' },
+      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '16x16' },
+      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '32x32' },
+      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '192x192' },
+      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '512x512' },
     ],
-    shortcut: [{ url: '/favicon.svg?v=3', type: 'image/svg+xml' }],
-    apple: [{ url: '/favicon.svg?v=3', type: 'image/svg+xml', sizes: '180x180' }],
+    shortcut: [{ url: '/favicon.svg?v=4', type: 'image/svg+xml' }],
+    apple: [{ url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '180x180' }],
   },
   openGraph: {
     title: 'الحضور',
