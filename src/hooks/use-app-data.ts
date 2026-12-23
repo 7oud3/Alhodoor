@@ -21,6 +21,7 @@ import { ref, set } from "firebase/database";
 import { format, parse, startOfMonth, addMonths, isBefore, isSameMonth } from 'date-fns';
 import { useAdmin } from "@/hooks/use-admin";
 import { useEffect, useState, useRef, useCallback } from "react";
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 
 /**
  * دالة ذكية لحساب كافة الشهور المطلوبة من مجموعة فترات زمنية
@@ -157,11 +158,13 @@ export function useAllUsers() {
   const toggleUserBlock = (userId: string, currentStatus: boolean) => {
     if (!isAdmin || !firestore) return;
     updateDoc(doc(firestore, 'users', userId), { isBlocked: !currentStatus });
+    notifyPlatformEvent('admin_action', `${!currentStatus ? 'حظر' : 'فك حظر'} مستخدم`);
   };
 
   const toggleUserVerify = (userId: string, currentStatus: boolean) => {
     if (!isAdmin || !firestore) return;
     updateDoc(doc(firestore, 'users', userId), { isVerified: !currentStatus });
+    notifyPlatformEvent('admin_action', `${!currentStatus ? 'توثيق' : 'إلغاء توثيق'} مستخدم`);
   };
 
   return { users: users || [], isLoading, toggleUserBlock, toggleUserVerify };
@@ -176,6 +179,7 @@ export function useSchedule() {
   const updateSchedule = (data: Partial<WorkingSchedule>) => {
     if (!targetUid || !firestore || !scheduleRef) return;
     setDoc(scheduleRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
+    notifyPlatformEvent('schedule_updated');
   };
   return { schedule, isLoading, updateSchedule };
 }
@@ -191,16 +195,19 @@ export function useStudents() {
   const addStudent = async (studentData: any) => {
     if (!targetUid || !firestore) return;
     await addDoc(collection(firestore, `users/${targetUid}/students`), { ...studentData, createdAt: serverTimestamp() });
+    notifyPlatformEvent('student_added', studentData?.name ? `الطالب: ${studentData.name}` : undefined);
   };
 
   const updateStudent = async (studentId: string, studentData: Partial<Student>) => {
     if (!targetUid || !firestore) return;
     await updateDoc(doc(firestore, `users/${targetUid}/students`, studentId), studentData);
+    notifyPlatformEvent('student_updated', studentData?.name ? `الطالب: ${studentData.name}` : undefined);
   };
   
   const deleteStudent = (studentId: string) => {
     if (!targetUid || !firestore) return;
     deleteDoc(doc(firestore, `users/${targetUid}/students`, studentId));
+    notifyPlatformEvent('student_deleted');
   };
 
   const forceSync = async (studentId: string) => {
@@ -222,6 +229,7 @@ export function useAttendance() {
     if (!targetUid || !firestore) return;
     const today = format(new Date(), 'yyyy-MM-dd');
     await addDoc(collection(firestore, `users/${targetUid}/attendance`), { studentId, date: today, status, createdAt: serverTimestamp() });
+    notifyPlatformEvent('attendance_recorded', status === 'present' ? 'حضور' : 'غياب');
   };
 
   const markAbsentees = async (grade: string, studentsInGroup: Student[]) => {
@@ -238,6 +246,7 @@ export function useAttendance() {
     // رصد الطلاب الذين ينتمون للمجموعة ولم يسجلوا حضوراً
     const absentees = studentsInGroup.filter(s => !attendedIds.has(s.id));
 
+    if (absentees.length) notifyPlatformEvent('absentees_marked', `المجموعة: ${grade} — عدد الغائبين: ${absentees.length}`);
     for (const student of absentees) {
         await addDoc(collection(firestore, `users/${targetUid}/attendance`), { 
             studentId: student.id, 
@@ -261,6 +270,7 @@ export function usePayments() {
     const addPayment = async (paymentData: any) => {
         if (!targetUid || !firestore) return;
         await addDoc(collection(firestore, `users/${targetUid}/payments`), { ...paymentData, date: format(new Date(), 'yyyy-MM-dd'), createdAt: serverTimestamp() });
+        notifyPlatformEvent('payment_recorded', paymentData?.amount ? `المبلغ: ${paymentData.amount} جنيه${paymentData.month ? ` — شهر ${paymentData.month}` : ''}` : undefined);
     };
 
     return { payments: payments || [], isLoading, addPayment };
@@ -276,11 +286,13 @@ export function useExams() {
   const addExamResult = async (examData: any) => {
     if (!targetUid || !firestore) return;
     await addDoc(collection(firestore, `users/${targetUid}/exams`), { ...examData, createdAt: serverTimestamp() });
+    notifyPlatformEvent('exam_added', examData?.subject ? `المادة: ${examData.subject}` : undefined);
   };
 
   const deleteExamResult = (id: string) => {
     if (!targetUid || !firestore) return;
     deleteDoc(doc(firestore, `users/${targetUid}/exams`, id));
+    notifyPlatformEvent('exam_deleted');
   };
 
   return { exams: exams || [], isLoading, addExamResult, deleteExamResult };
@@ -297,6 +309,7 @@ export function usePaymentSettings() {
     const newGrades = { ...(settings?.grades || {}) };
     newGrades[grade] = data;
     setDoc(settingsRef, { grades: newGrades, updatedAt: serverTimestamp() }, { merge: true });
+    notifyPlatformEvent('grade_settings_updated', `الصف: ${grade}`);
   };
   return { settings, isLoading, updateGradeSettings };
 }

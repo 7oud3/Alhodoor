@@ -96,6 +96,17 @@ export async function POST(req: NextRequest) {
     console.error('contact firestore error', e);
   }
 
+  // إشعار تيليجرام (بوت الأدمن + القناة) عبر الوركر — اختياري ولا يعطّل الإرسال.
+  try {
+    await fetch('https://alhodoor.7oud3-me.workers.dev/telegram/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Contact-Token': process.env.CONTACT_TOKEN!.trim() },
+      body: JSON.stringify({ name, subject, message }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {}
+
   if (!inboxOk && !saved) {
     return NextResponse.json({ error: 'تعذّر إرسال الرسالة دلوقتي، جرّب تاني أو كلمنا واتساب.' }, { status: 502 });
   }

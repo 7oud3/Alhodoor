@@ -58,6 +58,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useState, useRef, useEffect } from 'react';
 import { doc, setDoc, serverTimestamp, collection, getDocs, updateDoc } from 'firebase/firestore';
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -243,6 +244,7 @@ export default function AccountManagement() {
         requestedAt: serverTimestamp(),
         deleteAfter: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       });
+      notifyPlatformEvent('account_deletion_requested', `السبب: ${reason}`);
       toast({ title: 'تم تسجيل طلب حذف الحساب', description: 'هيتحذف تلقائياً بعد 7 أيام لو مسجلتش دخول خلالها، وتسجيل الدخول قبلها بيلغي الطلب.' });
       await signOut(auth);
     } catch (e: any) {

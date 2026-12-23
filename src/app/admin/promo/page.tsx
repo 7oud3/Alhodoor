@@ -1,4 +1,5 @@
 'use client';
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 import { useEffect, useState } from 'react';
 import { collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -42,6 +43,7 @@ export default function AdminPromoPage() {
         expiresAt: expires ? Timestamp.fromDate(new Date(expires + 'T23:59:59')) : null,
         createdAt: serverTimestamp(),
       });
+      notifyPlatformEvent('promo_created', `الكود: ${clean} — خصم ${pct}%`);
       setCode(''); toast({ title: 'اتعمل البرومو كود ✅', description: 'المستخدم يكتبه في صفحة الشراء أو الدفع.' });
     } catch { toast({ variant: 'destructive', title: 'فشل إنشاء الكود' }); }
     setBusy(false);

@@ -30,6 +30,7 @@ import { useToast } from "@/hooks/use-toast";
 import { LogIn, Loader2, Eye, EyeOff, ShieldCheck, Mail, ArrowRight, QrCode, BarChart3, Wallet, Sparkles, Lock } from "lucide-react";
 import { ModeToggle } from "@/components/layout/ModeToggle";
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { notifyPlatformEvent } from '@/lib/telegram-events';
 
 const formSchema = z.object({
   email: z.string().email("الرجاء إدخال بريد إلكتروني صالح."),
@@ -57,6 +58,7 @@ export default function Login() {
     setIsLoading(true);
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
+      notifyPlatformEvent('login');
       toast({
         title: "تم تسجيل الدخول بنجاح",
         description: `مرحباً بك مجدداً في نظام ${config.appName}.`,
@@ -79,6 +81,7 @@ export default function Login() {
 
     try {
       await signInWithPopup(auth, provider);
+      notifyPlatformEvent('google_login');
       toast({
         title: "تم تسجيل الدخول بنجاح",
         description: `مرحباً بك في نظام ${config.appName} عبر حساب جوجل.`,
