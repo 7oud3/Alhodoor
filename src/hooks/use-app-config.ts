@@ -50,6 +50,9 @@ export function useAppConfig() {
     apkDownloadUrl: config?.apkDownloadUrl || DEFAULT_APK_URL,
     cookiePolicyUrl: config?.cookiePolicyUrl || DEFAULT_COOKIE_POLICY_URL,
     updatesUrl: config?.updatesUrl || DEFAULT_UPDATES_URL,
+    adBannerText: config?.adBannerText || '',
+    adBannerUrl: config?.adBannerUrl || '',
+    adBannerEnabled: !!config?.adBannerEnabled,
   }), [config]);
 
   return {

@@ -103,4 +103,7 @@ export type GlobalConfig = {
   apkDownloadUrl?: string;
   cookiePolicyUrl?: string;
   updatesUrl?: string;
+  adBannerText?: string;
+  adBannerUrl?: string;
+  adBannerEnabled?: boolean;
 };

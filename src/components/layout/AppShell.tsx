@@ -416,6 +416,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:pb-10">
+          {config.adBannerEnabled && config.adBannerText ? (
+            config.adBannerUrl ? (
+              <a href={config.adBannerUrl} target="_blank" rel="noopener noreferrer" className="mb-4 block rounded-2xl bg-primary p-4 text-center font-black text-white shadow-lg shadow-primary/25">{config.adBannerText}</a>
+            ) : (
+              <div className="mb-4 rounded-2xl bg-primary p-4 text-center font-black text-white shadow-lg shadow-primary/25">{config.adBannerText}</div>
+            )
+          ) : null}
           {children}
         </main>
 
