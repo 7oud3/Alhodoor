@@ -382,6 +382,16 @@ export default function WalletPage() {
                 <> — منها {formatMoney(pendingWithdrawalsTotal)} في طلبات قيد المراجعة</>
               )}
             </p>
+            <Button
+              type="button"
+              onClick={() => router.push('/plans')}
+              disabled={availableBalance <= 0}
+              className="h-12 w-full rounded-2xl bg-emerald-500 font-black text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-600"
+            >
+              <Wallet className="ml-2 h-5 w-5" />
+              اشتري باقة من رصيد محفظتي
+            </Button>
+            <p className="text-sm font-bold text-white/60">تقدر تشتري أي باقة من رصيدك على المنصة، وهيتخصم منها على طول.</p>
           </CardContent>
         </Card>
 

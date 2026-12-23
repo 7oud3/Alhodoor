@@ -7,6 +7,7 @@
  *
  * نقاط الاتصال:
  *  - POST /create       { uid, plan, number, method }        -> { ok, reference, message, amount }
+ *  - POST /wallet/pay   { uid, plan, idToken, idempotencyKey } -> خصم من رصيد محفظة المنصة وتفعيل فوري
  *  - POST /fees/create  { teacherId, studentId, amount, … }  -> { ok, reference, message, amount }
  *  - POST /status       { reference }                        -> { ok, status, message }
  *  - POST /ai/chat      { uid, prompt, feature }             -> { ok, reply }
@@ -361,6 +362,42 @@ export async function createPayment(params: {
         : 'تم إنشاء طلب الدفع. أكّد العملية من محفظتك لإتمام الاشتراك.',
     amount: typeof data.amount === 'number' ? data.amount : PAYMENT_PLANS[params.plan].price,
     free: data.free === true,
+  };
+}
+
+
+export interface PlatformWalletPaymentResult {
+  reference: string;
+  message: string;
+  amount: number;
+  balanceAfter: number;
+}
+
+/** شراء باقة من رصيد محفظة المعلم على المنصة نفسها — الخصم والتفعيل في السيرفر. */
+export async function payWithPlatformWallet(params: {
+  uid: string;
+  plan: PaymentPlan;
+  idToken: string;
+  idempotencyKey: string;
+  promoCode?: string;
+}): Promise<PlatformWalletPaymentResult> {
+  const data = await postJson<WorkerResponse & Partial<PlatformWalletPaymentResult>>('/wallet/pay', {
+    uid: params.uid,
+    plan: params.plan,
+    idToken: params.idToken,
+    idempotencyKey: params.idempotencyKey,
+    promoCode: params.promoCode?.trim().toUpperCase() || '',
+  });
+  if (!data.reference) {
+    throw new WorkerError('لم يرجع الخادم رقماً مرجعياً لعملية الدفع. حاول مرة أخرى أو تواصل مع الدعم.');
+  }
+  return {
+    reference: String(data.reference),
+    message: typeof data.message === 'string' && data.message
+      ? data.message
+      : 'تم خصم المبلغ من رصيد محفظتك وتفعيل الباقة ✅',
+    amount: typeof data.amount === 'number' ? data.amount : PAYMENT_PLANS[params.plan].price,
+    balanceAfter: typeof data.balanceAfter === 'number' ? data.balanceAfter : 0,
   };
 }
 
