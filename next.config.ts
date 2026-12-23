@@ -2,6 +2,14 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      // صفحة التواصل القديمة من المدونة اتبدلت بصفحة /contact الجديدة
+      { source: '/pages/contact-us', destination: '/contact', permanent: true },
+      { source: '/pages/contact-us.html', destination: '/contact', permanent: true },
+      { source: '/p/contact-us.html', destination: '/contact', permanent: true },
+    ];
+  },
   compress: true,
   poweredByHeader: false,
   experimental: {
