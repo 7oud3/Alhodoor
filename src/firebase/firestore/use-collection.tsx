@@ -51,13 +51,21 @@ export interface InternalQuery extends Query<DocumentData> {
  * The Firestore CollectionReference or Query. Waits if null/undefined.
  * @returns {UseCollectionResult<T>} Object with data, isLoading, error.
  */
+// كاش ذاكرة: الرجوع لأي قسم يعرض آخر بيانات فوراً بدون تحميل من الأول
+const collectionCache = new Map<string, any[]>();
+function cacheKey(ref: any): string {
+  try { return ref.type === 'collection' ? ref.path : ref._query.path.canonicalString(); }
+  catch { return ''; }
+}
+
 export function useCollection<T = any>(
     memoizedTargetRefOrQuery: ((CollectionReference<DocumentData> | Query<DocumentData>) & {__memo?: boolean})  | null | undefined,
 ): UseCollectionResult<T> {
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
 
-  const [data, setData] = useState<StateDataType>(null);
+  const key = memoizedTargetRefOrQuery ? cacheKey(memoizedTargetRefOrQuery) : '';
+  const [data, setData] = useState<StateDataType>(() => (key && collectionCache.has(key) ? collectionCache.get(key)! : null));
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
 
@@ -69,7 +77,9 @@ export function useCollection<T = any>(
       return;
     }
 
-    setIsLoading(true);
+    const cached = collectionCache.get(key);
+    if (cached) { setData(cached as StateDataType); setIsLoading(false); }
+    else setIsLoading(true);
     setError(null);
 
     // Directly use memoizedTargetRefOrQuery as it's assumed to be the final query
@@ -80,6 +90,7 @@ export function useCollection<T = any>(
         for (const doc of snapshot.docs) {
           results.push({ ...(doc.data() as T), id: doc.id });
         }
+        collectionCache.set(key, results);
         setData(results);
         setError(null);
         setIsLoading(false);
