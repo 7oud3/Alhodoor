@@ -13,24 +13,88 @@ interface QRCodeScannerProps {
 }
 
 export default function QRCodeScanner({ onScan, className }: QRCodeScannerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const { toast } = useToast();
   const [isScanning, setIsScanning] = useState(true);
   const lastScannedData = useRef<string | null>(null);
   const scanTimeout = useRef<NodeJS.Timeout | null>(null);
+  const [isSectionVisible, setIsSectionVisible] = useState(true);
+  const [isPageVisible, setIsPageVisible] = useState(true);
+  const isCameraSectionActive = isSectionVisible && isPageVisible;
+
+  const stopCamera = useCallback(() => {
+    const streams = new Set<MediaStream>();
+    if (streamRef.current) streams.add(streamRef.current);
+    const videoStream = videoRef.current?.srcObject;
+    if (videoStream instanceof MediaStream) streams.add(videoStream);
+    streams.forEach((stream) => stream.getTracks().forEach((track) => track.stop()));
+    streamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  // Stop as soon as the scanner section leaves the screen (tab/section
+  // switch or scrolling away), and only restart when it is back in view.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsSectionVisible(entry.isIntersecting),
+      { threshold: 0.1 },
+    );
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  // Stop when the page/tab is hidden or left; restart on return.
+  useEffect(() => {
+    const onVisibilityChange = () => setIsPageVisible(document.visibilityState === 'visible');
+    const onPageHide = () => {
+      setIsPageVisible(false);
+      stopCamera();
+    };
+    const onPageShow = () => setIsPageVisible(document.visibilityState === 'visible');
+    onVisibilityChange();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [stopCamera]);
 
 
   useEffect(() => {
+    if (!isCameraSectionActive) {
+      stopCamera();
+      return;
+    }
+
+    let cancelled = false;
     const getCameraPermission = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        // The user may have left the section/page while permission was
+        // pending: kill the late stream instead of leaving it running.
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
         setHasCameraPermission(true);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
       } catch (error) {
+        if (cancelled) return;
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
         toast({
@@ -44,15 +108,13 @@ export default function QRCodeScanner({ onScan, className }: QRCodeScannerProps)
     getCameraPermission();
 
     return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
-      if(scanTimeout.current) {
+      cancelled = true;
+      stopCamera();
+      if (scanTimeout.current) {
         clearTimeout(scanTimeout.current);
       }
     };
-  }, [toast]);
+  }, [isCameraSectionActive, stopCamera, toast]);
   
   const handleScan = useCallback((data: string) => {
     if (data && data !== lastScannedData.current) {
@@ -99,7 +161,7 @@ export default function QRCodeScanner({ onScan, className }: QRCodeScannerProps)
       animationFrameId = requestAnimationFrame(tick);
     };
 
-    if (hasCameraPermission) {
+    if (hasCameraPermission && isCameraSectionActive) {
       animationFrameId = requestAnimationFrame(tick);
     }
 
@@ -109,10 +171,10 @@ export default function QRCodeScanner({ onScan, className }: QRCodeScannerProps)
         clearTimeout(scanTimeout.current);
       }
     };
-  }, [hasCameraPermission, handleScan, isScanning]);
+  }, [hasCameraPermission, handleScan, isCameraSectionActive, isScanning]);
 
   return (
-    <div className={cn("relative flex flex-col items-center justify-center gap-4", className)}>
+    <div ref={containerRef} className={cn("relative flex flex-col items-center justify-center gap-4", className)}>
         <div className="relative w-full aspect-square max-w-[400px] overflow-hidden rounded-lg border-4 border-dashed border-primary/50">
             <video
                 ref={videoRef}
