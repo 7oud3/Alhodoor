@@ -30,7 +30,7 @@ export default function CookieConsent() {
   if (!isVisible || pathname === '/admin' || pathname?.startsWith('/admin/')) return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-[100] max-w-[320px] w-full animate-in fade-in slide-in-from-bottom-6 duration-700">
+    <div className="fixed inset-x-3 bottom-24 z-[100] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[320px] lg:bottom-6 animate-in fade-in slide-in-from-bottom-6 duration-700">
       <div className="bg-white dark:bg-slate-900 shadow-2xl rounded-2xl p-6 border border-slate-100 dark:border-slate-800 flex flex-col gap-4">
         <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-bold">
           يستخدم موقعنا ملفات تعريف الارتباط لتعزيز تجربتك.{' '}
