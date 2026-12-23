@@ -34,6 +34,8 @@ export function sanitizeBlogHtml(html: string): string {
     .replace(/\son\w+="[^"]*"/gi, '')
     .replace(/\son\w+='[^']*'/gi, '')
     .replace(/href="javascript:[^"]*"/gi, 'href="#"')
+    .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/p\/contact-us\.html"/gi, 'href="/contact"')
+    .replace(/href="\/pages\/contact-us(?:\.html)?"/gi, 'href="/contact"')
     .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/p\/([^".]+)\.html"/gi, 'href="/pages/$1"')
     .replace(/href="https?:\/\/alhodoor\.blogspot\.com\/\d{4}\/\d{2}\/([^".]+)\.html"/gi, 'href="/blog/$1"')
     .replace(/href="https?:\/\/alhodoor\.blogspot\.com[^"]*"/gi, 'href="/blog"')
