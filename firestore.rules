@@ -3,21 +3,35 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ملحوظة أمان: الأدمن مربوط حالياً بإيميلين ثابتين هنا وفي الكود.
-    // الخطوة التالية الموصى بها: custom claims (admin: true) من السيرفر،
-    // وبعدها حذف الإيميلات من القواعد.
-    function isOwner() {
+    // الأدمن الرئيسي المسؤول: محدش يقدر يزيله أو ينزّل صلاحيته أو يحظره.
+    function isSuperAdmin() {
+      return request.auth != null &&
+        request.auth.token.email == 'info@cybenode.site';
+    }
+    function isSuperAdminDoc(data) {
+      return data.get('email', '') == 'info@cybenode.site';
+    }
+    // أدمن: الرئيسي، أو إيميلات الإدارة الأصلية، أو من رقّاه الرئيسي
+    // بحقل role == 'admin' في مستنده.
+    function isAdmin() {
       return request.auth != null && (
+        isSuperAdmin() ||
         request.auth.token.email == 'cybenode.site@gmail.com' ||
-        request.auth.token.email == 'support.cybenode.site@gmail.com'
+        request.auth.token.email == 'support.cybenode.site@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid))
+           .data.get('role', '') == 'admin')
       );
     }
+    // توافق مع باقي القواعد: isOwner = أي أدمن له وصول كامل للبيانات.
+    function isOwner() { return isAdmin(); }
 
     // حقول صلاحيات واشتراك: الأدمن/السيرفر بس هو اللي يغيّرها.
     // المستخدم ممنوع ينشئها أو يعدّلها أو يحذفها من مستنده.
     function protectedUserFields() {
       return [
         'isBlocked',
+        'role',
         'isVerified',
         'isAssistant',
         'assignedTeacherId',
@@ -63,16 +77,29 @@ service cloud.firestore {
 
       // تعديل البيانات العادية (اسم/صورة/هاتف/توقيت دفع...) مسموح،
       // لكن أي لمس لحقل محمي مرفوض. الأدمن يقدر يعدّل أي حاجة.
-      allow update: if isOwner() || (
+      // الرئيسي يغيّر أي حاجة (ومنها ترقية/تنزيل الأدمن) لكن محدش —
+      // ولا هو نفسه من العميل — ينزّل صلاحية حساب الرئيسي أو يحظره.
+      // الأدمن العادي يدير الكل ما عدا الرئيسي، وميقدرش يغيّر role.
+      allow update: if (
+        isSuperAdmin() &&
+        !(isSuperAdminDoc(resource.data) && (
+          request.resource.data.get('role', 'admin') != 'admin' ||
+          request.resource.data.get('isBlocked', false) == true))
+      ) || (
+        isAdmin() && !isSuperAdmin() &&
+        !isSuperAdminDoc(resource.data) &&
+        !request.resource.data.diff(resource.data)
+          .affectedKeys().hasAny(['role'])
+      ) || (
         request.auth != null &&
         request.auth.uid == userId &&
         !request.resource.data.diff(resource.data)
           .affectedKeys().hasAny(protectedUserFields())
       );
 
-      allow delete: if request.auth != null && (
+      allow delete: if !isSuperAdminDoc(resource.data) && request.auth != null && (
         request.auth.uid == userId ||
-        isOwner()
+        isAdmin()
       );
 
       match /{allSub=**} {
@@ -95,6 +122,11 @@ service cloud.firestore {
     match /appConfig/{id} {
       allow read: if true;
       allow write: if isOwner();
+    }
+
+    match /contactMessages/{id} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
     }
 
     match /deletionRequests/{id} {

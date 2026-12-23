@@ -10,6 +10,7 @@ export type UserProfile = {
   paymentTiming?: 'start' | 'mid' | 'end';
   studentIdType?: 'numbers' | 'symbols';
   isBlocked?: boolean;
+  role?: 'admin' | 'user';
   isVerified?: boolean;
   isAssistant?: boolean;
   assignedTeacherId?: string;

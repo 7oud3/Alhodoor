@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { collection, doc, increment, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
-import { ADMIN_EMAILS } from '@/lib/constants';
+import { useAdmin } from '@/hooks/use-admin';
 import { WALLET_METHODS, type WalletMethod } from '@/lib/worker';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,7 +27,7 @@ export default function AdminWithdrawalsPage() {
   const [requests, setRequests] = useState<Req[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
-  const isAdmin = !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase());
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     if (!isAdmin) return;

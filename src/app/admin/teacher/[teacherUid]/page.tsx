@@ -29,7 +29,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
-import { ADMIN_EMAIL } from '@/lib/constants';
+import { useAdmin } from '@/hooks/use-admin';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -56,7 +56,7 @@ export default function TeacherStudentsPage() {
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const isAdmin = useMemo(() => user?.email === ADMIN_EMAIL, [user]);
+  const { isAdmin } = useAdmin();
 
   useEffect(() => {
     if (isUserLoading) return;

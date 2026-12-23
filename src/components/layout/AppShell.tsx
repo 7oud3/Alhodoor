@@ -37,7 +37,7 @@ import { ar } from 'date-fns/locale';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { ADMIN_EMAILS } from '@/lib/constants';
+import { useAdmin } from '@/hooks/use-admin';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -127,8 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [moreOpen]);
 
-  const isAdmin =
-    !!user?.email && ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(user.email.toLowerCase());
+  const { isAdmin } = useAdmin();
 
   const navItems = isAdmin
     ? [...NAV_ITEMS, { name: 'الإدارة', href: '/admin', icon: ShieldCheck }]

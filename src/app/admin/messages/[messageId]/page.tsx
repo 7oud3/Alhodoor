@@ -29,7 +29,7 @@ import {
   Info
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ADMIN_EMAIL } from '@/lib/constants';
+import { useAdmin } from '@/hooks/use-admin';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -63,7 +63,7 @@ export default function MessageDetailPage() {
   const { toast } = useToast();
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   
-  const isAdmin = useMemo(() => user?.email === ADMIN_EMAIL, [user]);
+  const { isAdmin } = useAdmin();
 
   const messageRef = useMemoFirebase(() => 
     (firestore && messageId) ? doc(firestore, 'contactMessages', messageId) : null,

@@ -20,7 +20,7 @@ import {
 } from "firebase/firestore";
 import { ref, set } from "firebase/database";
 import { format, parse, startOfMonth, addMonths, isBefore, isSameMonth } from 'date-fns';
-import { ADMIN_EMAILS } from "@/lib/constants";
+import { useAdmin } from "@/hooks/use-admin";
 import { useEffect, useState } from "react";
 
 /**
@@ -145,7 +145,7 @@ export function useTargetUid() {
 export function useAllUsers() {
   const firestore = useFirestore();
   const { user } = useUser();
-  const isAdmin = !!user?.email && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(user.email.toLowerCase());
+  const { isAdmin } = useAdmin();
 
   const usersQuery = useMemoFirebase(() => 
     (firestore && isAdmin && user) ? collection(firestore, 'users') : null,
