@@ -13,7 +13,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
-import { CheckCircle, Loader2, PartyPopper, QrCode, BadgeCheck, Clock, UserX, AlertCircle, Calendar, MessageCircle, Layers } from 'lucide-react';
+import { CheckCircle, Loader2, PartyPopper, QrCode, BadgeCheck, Clock, UserX, AlertCircle, Calendar, MessageCircle, Layers, Search } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -49,8 +49,25 @@ export default function AttendanceRecorder() {
   const [lastAttended, setLastAttended] = useState<{name: string, group: string} | null>(null);
   const [isMarkingAbsence, setIsMarkingAbsence] = useState<string | null>(null);
   const [liveTime, setLiveTime] = useState<Date | null>(null);
+  const [nameQuery, setNameQuery] = useState('');
 
   const activeStudents = useMemo(() => allStudents.filter(s => !s.isArchived), [allStudents]);
+
+  const normalizeName = (value: string) => value
+    .replace(/[ً-ٰٟ]/g, '')
+    .replace(/[إأآا]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .trim()
+    .toLowerCase();
+
+  const nameResults = useMemo(() => {
+    const q = normalizeName(nameQuery);
+    if (!q) return [];
+    return activeStudents
+      .filter(s => normalizeName(s.name).includes(q))
+      .slice(0, 20);
+  }, [activeStudents, nameQuery]);
 
   useEffect(() => {
     setLiveTime(new Date());
@@ -269,9 +286,10 @@ export default function AttendanceRecorder() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1 space-y-6">
             <Tabs defaultValue="scanner" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 bg-muted/50 rounded-xl p-1">
-                    <TabsTrigger value="scanner" className="rounded-lg font-bold">مسح الكود</TabsTrigger>
-                    <TabsTrigger value="manual" className="rounded-lg font-bold">إدخال يدوي</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3 bg-muted/50 rounded-xl p-1">
+                    <TabsTrigger value="scanner" className="rounded-lg font-bold">مسح QR</TabsTrigger>
+                    <TabsTrigger value="manual" className="rounded-lg font-bold">كود الطالب</TabsTrigger>
+                    <TabsTrigger value="name" className="rounded-lg font-bold">بحث بالاسم</TabsTrigger>
                 </TabsList>
                 <TabsContent value="scanner">
                     <Card className="border-0 shadow-lg rounded-[2rem] overflow-hidden">
@@ -312,6 +330,63 @@ export default function AttendanceRecorder() {
                             </Button>
                         </form>
                         </Form>
+                    </CardContent>
+                    </Card>
+                </TabsContent>
+                <TabsContent value="name">
+                    <Card className="border-0 shadow-lg rounded-[2rem] overflow-hidden">
+                    <CardHeader>
+                        <CardTitle className="text-lg">بحث بالاسم</CardTitle>
+                        <CardDescription>اكتب اسم الطالب واختره من القائمة لتسجيل حضوره.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="relative">
+                            <Search className="absolute right-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                            <Input
+                                placeholder="ابحث باسم الطالب..."
+                                value={nameQuery}
+                                onChange={(e) => setNameQuery(e.target.value)}
+                                autoFocus
+                                className="h-14 rounded-2xl bg-slate-50 pr-12 text-lg font-bold"
+                            />
+                        </div>
+                        {nameQuery.trim() && (
+                            nameResults.length > 0 ? (
+                                <div className="space-y-2 max-h-[380px] overflow-auto">
+                                    {nameResults.map((student) => {
+                                        const already = attendance.some(a => a.studentId === student.id && a.date === todayStr && a.status === 'present');
+                                        const groupName = schedule?.sessions?.find(s => s.id === student.groupId)?.name;
+                                        return (
+                                            <button
+                                                key={student.id}
+                                                type="button"
+                                                disabled={already || isLoading}
+                                                onClick={() => { recordAttendance(student.id); setNameQuery(''); }}
+                                                className="w-full flex items-center justify-between gap-3 p-4 rounded-2xl border-2 border-slate-100 bg-white dark:bg-slate-900 hover:border-primary/40 hover:bg-primary/5 transition-colors text-right disabled:opacity-60 disabled:cursor-not-allowed"
+                                            >
+                                                <span className="min-w-0">
+                                                    <span className="block font-black text-slate-800 dark:text-slate-100 truncate">{student.name}</span>
+                                                    <span className="block text-xs font-bold text-slate-400 mt-0.5">
+                                                        {student.customCode ? `الكود: ${student.customCode}` : 'بدون كود'}
+                                                        {groupName ? ` • ${groupName}` : ''}
+                                                        {student.grade ? ` • ${student.grade}` : ''}
+                                                    </span>
+                                                </span>
+                                                {already ? (
+                                                    <Badge className="bg-emerald-500 hover:bg-emerald-500 rounded-lg shrink-0">مسجل اليوم</Badge>
+                                                ) : (
+                                                    <span className="flex items-center gap-1 text-primary font-black text-sm shrink-0">
+                                                        <CheckCircle className="h-5 w-5" /> تسجيل
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <p className="text-center text-sm font-bold text-slate-400 py-6">لا يوجد طالب بهذا الاسم.</p>
+                            )
+                        )}
                     </CardContent>
                     </Card>
                 </TabsContent>
