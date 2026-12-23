@@ -142,7 +142,7 @@ export default function Login() {
       <main className="relative flex items-center justify-center p-4 sm:p-8 overflow-hidden">
         <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-500/10 blur-3xl dark:bg-sky-400/10" />
         <div className="absolute top-5 inset-x-5 flex items-center justify-between z-10">
-          <Link href="/" className="text-muted-foreground hover:text-foreground font-black text-xs tracking-wide transition-colors">العودة للرئيسية</Link>
+          <Button asChild variant="outline" className="h-11 rounded-full px-5 font-black text-xs bg-card/80 backdrop-blur shadow-sm"><Link href="/">العودة للرئيسية</Link></Button>
           <ModeToggle />
         </div>
 
@@ -162,6 +162,10 @@ export default function Login() {
               <CardDescription className="font-bold">أهلاً بعودتك إلى {config.appName}</CardDescription>
             </CardHeader>
             <CardContent className="px-6 sm:px-8 pb-8">
+              <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="التنقل بين الدخول وإنشاء الحساب">
+                <Button type="button" aria-current="page" className="h-12 rounded-xl font-black shadow-sm">تسجيل الدخول</Button>
+                <Button asChild variant="ghost" className="h-12 rounded-xl font-black text-muted-foreground hover:bg-background hover:text-foreground"><Link href="/signup">إنشاء حساب</Link></Button>
+              </div>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
                   <FormField control={form.control} name="email" render={({ field }) => (
@@ -180,7 +184,7 @@ export default function Login() {
                     <FormItem>
                       <div className="flex justify-between items-center">
                         <FormLabel className="font-black text-xs">كلمة المرور</FormLabel>
-                        <Link href="/forgot-password" className="text-xs font-bold text-muted-foreground hover:text-primary transition-colors">نسيت الكلمة؟</Link>
+                        <Button asChild variant="ghost" size="sm" className="h-8 rounded-full px-3 text-xs font-black text-primary hover:bg-primary/10"><Link href="/forgot-password">نسيت الكلمة؟</Link></Button>
                       </div>
                       <FormControl>
                         <div className="relative">
@@ -215,12 +219,11 @@ export default function Login() {
                 حساب جوجل الموحد
               </Button>
 
-              <div className="mt-8 text-center text-sm font-bold border-t pt-6 flex flex-col gap-2">
-                <span className="text-muted-foreground">ليس لديك حساب معلم حتى الآن؟</span>
-                <Link href="/signup" className="text-primary hover:underline flex items-center justify-center gap-2 group">
-                  ابدأ الآن مجاناً
-                  <ArrowRight className="h-4 w-4 rotate-180 group-hover:-translate-x-1 transition-transform" />
-                </Link>
+              <div className="mt-8 border-t pt-6 text-center">
+                <p className="mb-3 text-sm font-bold text-muted-foreground">ليس لديك حساب معلم حتى الآن؟</p>
+                <Button asChild variant="outline" className="h-14 w-full rounded-2xl border-2 font-black gap-2 hover:border-primary hover:bg-primary/5 active:scale-[0.98]">
+                  <Link href="/signup">إنشاء حساب جديد مجاناً<ArrowRight className="h-4 w-4 rotate-180" /></Link>
+                </Button>
               </div>
             </CardContent>
           </Card>
