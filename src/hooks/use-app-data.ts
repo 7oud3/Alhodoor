@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCollection, useDoc, useFirestore, useUser, useMemoFirebase, useDatabase } from "@/firebase";
@@ -186,7 +185,7 @@ export function useStudents() {
   const rtdb = useDatabase();
   const { user } = useUser();
   const targetUid = useTargetUid();
-  const studentsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? collection(firestore, `users/${targetUid}/students`) : null, [targetUid, firestore, user]);
+  const studentsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? query(collection(firestore, `users/${targetUid}/students`), orderBy("createdAt", "asc")) : null, [targetUid, firestore, user]);
   const { data: students, isLoading } = useCollection<Student>(studentsQuery);
 
   const addStudent = async (studentData: any) => {
@@ -271,7 +270,7 @@ export function useExams() {
   const firestore = useFirestore();
   const { user } = useUser();
   const targetUid = useTargetUid();
-  const examsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? collection(firestore, `users/${targetUid}/exams`) : null, [targetUid, firestore, user]);
+  const examsQuery = useMemoFirebase(() => (firestore && targetUid && user) ? query(collection(firestore, `users/${targetUid}/exams`), orderBy("createdAt", "desc")) : null, [targetUid, firestore, user]);
   const { data: exams, isLoading } = useCollection<ExamResult>(examsQuery);
 
   const addExamResult = async (examData: any) => {
@@ -327,10 +326,14 @@ export async function syncAllStudentsPortal(firestore: any, rtdb: any, teacherId
 }
 
 /**
- * مزامنة حية: طول ما المعلم فاتح حسابه، أي جديد في الطلاب/الحضور/
- * المدفوعات/الامتحانات/إعدادات الرسوم بيترفع تلقائياً لبوابة الأهل،
- * مع إمكانية الرفع اليدوي للكل في أي وقت.
+ * مزامنة دورية هادية: طول ما المعلم فاتح حسابه، أي جديد في الطلاب/الحضور/
+ * المدفوعات/الامتحانات/إعدادات الرسوم بيتجمع ويترفع لبوابة الأهل مرة
+ * كل دقيقة بالكتير، عشان منستهلكش باقة Firebase المجانية في قراءات
+ * وكتابات متكررة مع كل تعديل صغير. المستمعات نفسها مش بتعمل polling؛
+ * هي بتشتغل بس لما البيانات تتغير فعلاً، والرفع هو اللي بيتبطأ ويتجمع.
+ * وزر «رفع الكل» اليدوي بيرفع فوراً في أي وقت من غير انتظار.
  */
+export const PORTAL_SYNC_INTERVAL_MS = 60_000;
 export function useLivePortalSync() {
   const firestore = useFirestore();
   const rtdb = useDatabase();
@@ -340,6 +343,7 @@ export function useLivePortalSync() {
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const runningRef = useRef(false);
   const dirtyRef = useRef(false);
+  const lastAutoSyncRef = useRef(0);
 
   const syncAll = useCallback(async () => {
     if (!firestore || !rtdb || !targetUid) return { ok: 0, total: 0 };
@@ -352,6 +356,7 @@ export function useLivePortalSync() {
         dirtyRef.current = false;
         result = await syncAllStudentsPortal(firestore, rtdb, targetUid);
       }
+      lastAutoSyncRef.current = Date.now();
       setLastSync(new Date());
       return result;
     } finally {
@@ -366,12 +371,32 @@ export function useLivePortalSync() {
     const pending = new Set<string>();
     let syncAllPending = false;
     const flush = async () => {
+      timer = null;
+      // التبويب مخفي؟ نأجل الرفع لحد ما يرجع ظاهر، توفيراً لباقة Firebase.
+      if (typeof document !== 'undefined' && document.hidden) {
+        timer = setTimeout(flush, PORTAL_SYNC_INTERVAL_MS);
+        return;
+      }
+      lastAutoSyncRef.current = Date.now();
       if (syncAllPending) { syncAllPending = false; pending.clear(); await syncAll(); return; }
       const ids = Array.from(pending); pending.clear();
-      for (const id of ids) await syncStudentPortal(firestore, rtdb, targetUid, id);
-      if (ids.length) setLastSync(new Date());
+      if (!ids.length) return;
+      setIsSyncing(true);
+      try {
+        for (const id of ids) await syncStudentPortal(firestore, rtdb, targetUid, id);
+        setLastSync(new Date());
+      } finally {
+        setIsSyncing(false);
+      }
     };
-    const schedule = () => { if (timer) clearTimeout(timer); timer = setTimeout(flush, 2500); };
+    // تجميع التعديلات: أول تعديل بيفتح نافذة دقيقة، وكل اللي ييجي
+    // جواها بيترفع معاه دفعة واحدة، ومفيش رفعين تلقائيين أقرب من دقيقة.
+    const schedule = () => {
+      if (timer) return;
+      const sinceLast = Date.now() - lastAutoSyncRef.current;
+      const delay = Math.max(PORTAL_SYNC_INTERVAL_MS - sinceLast, 0) || PORTAL_SYNC_INTERVAL_MS;
+      timer = setTimeout(flush, delay);
+    };
     // تجاهل أول لقطة لكل مستمع (البيانات الموجودة أصلاً) ومزامنة المتغير فقط
     const watch = (refObj: any, pick: (d: any) => string | null) => {
       let first = true;
