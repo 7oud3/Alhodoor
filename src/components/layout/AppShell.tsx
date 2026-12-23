@@ -296,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* ---------- العمود الرئيسي ---------- */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-          <div className="mx-auto flex h-[72px] w-full max-w-screen-2xl items-center gap-3 px-4 sm:px-6">
+          <div className="mx-auto flex h-[72px] w-full max-w-screen-2xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
             <button
               type="button"
               onClick={toggleSidebar}
@@ -314,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* اختصار للطلاب (كان بحثاً شكلياً لا يعمل) */}
             <Link
               href="/students"
-              className="relative hidden h-12 max-w-md flex-1 items-center rounded-2xl border border-border bg-card pr-12 pl-4 text-sm font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 md:flex"
+              className="relative hidden h-12 max-w-md flex-1 items-center rounded-2xl border border-border bg-card pr-12 pl-4 text-sm font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-muted/60 lg:flex"
             >
               <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2" />
               ابحث عن طالب من صفحة الطلاب…
@@ -325,7 +325,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SyncIndicator />
               </div>
 
-              <div className="hidden items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-4 py-2 text-xs font-black text-primary dark:text-sky-300 md:flex">
+              <div className="hidden items-center gap-2 rounded-full border border-primary/15 bg-primary/5 px-4 py-2 text-xs font-black text-primary dark:text-sky-300 lg:flex">
                 <span className="tabular-nums">
                   {time ? format(time, 'hh:mm a', { locale: ar }) : '--:--'}
                 </span>
@@ -419,7 +419,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pb-28 pt-6 sm:px-6 lg:pb-10">
+        <main className="mx-auto w-full max-w-screen-2xl flex-1 px-3 pb-28 pt-4 sm:px-6 sm:pt-6 lg:pb-10">
           {config.adBannerEnabled && config.adBannerText ? (
             config.adBannerUrl ? (
               <a href={config.adBannerUrl} target="_blank" rel="noopener noreferrer" className="mb-4 block rounded-2xl bg-primary p-4 text-center font-black text-white shadow-lg shadow-primary/25">{config.adBannerText}</a>
@@ -437,8 +437,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* ---------- قائمة «المزيد» للموبايل ---------- */}
       {moreOpen && (
-        <div className="fixed inset-x-3 bottom-24 z-50 lg:hidden">
-          <div className="app-card p-4">
+        <div className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-2xl lg:hidden">
+          <div className="app-card max-h-[70dvh] overflow-y-auto p-4">
             <div className="mb-3 flex items-center justify-between">
               <p className="font-black">المزيد</p>
               <button
@@ -450,7 +450,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {moreItems.map((item) => (
                 <Link
                   key={item.href}
@@ -476,7 +476,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="التنقل السفلي"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-5">
+        <div className="mx-auto grid w-full max-w-2xl grid-cols-6">
           {MOBILE_ITEMS.map((item) => {
             const active = isActive(pathname, item.href) && !moreOpen;
             return (
@@ -485,7 +485,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex flex-col items-center gap-1 py-2.5 text-[11px] font-black transition-colors',
+                  'flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-[10px] font-black transition-colors sm:text-[11px]',
                   active ? 'text-primary dark:text-sky-300' : 'text-muted-foreground',
                 )}
               >
@@ -497,7 +497,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <item.icon className="h-5 w-5" />
                 </span>
-                {item.name}
+                <span className="max-w-full truncate">{item.name}</span>
               </Link>
             );
           })}
@@ -506,7 +506,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMoreOpen((v) => !v)}
             aria-expanded={moreOpen}
             className={cn(
-              'flex flex-col items-center gap-1 py-2.5 text-[11px] font-black transition-colors',
+              'flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-[10px] font-black transition-colors sm:text-[11px]',
               moreOpen ? 'text-primary dark:text-sky-300' : 'text-muted-foreground',
             )}
           >
