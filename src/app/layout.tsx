@@ -7,6 +7,7 @@ import AuthGuard from '@/components/layout/AuthGuard';
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import CookieConsent from '@/components/layout/CookieConsent';
+import { ImageLightbox } from '@/components/ui/image-lightbox';
 import Script from 'next/script';
 
 export const metadata: Metadata = {
@@ -97,6 +98,7 @@ export default function RootLayout({
               <AppShell>
                 {children}
                 <CookieConsent />
+                <ImageLightbox />
               </AppShell>
             </AuthGuard>
           </FirebaseClientProvider>

@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 export function BlogContent({ html }: { html: string }) {
   return (
     <div
-      className="blog-content space-y-4 leading-loose text-foreground/90 [&_a]:font-bold [&_a]:text-primary [&_a]:underline [&_blockquote]:rounded-2xl [&_blockquote]:border-r-4 [&_blockquote]:border-primary [&_blockquote]:bg-muted/60 [&_blockquote]:p-4 [&_h1]:pt-4 [&_h1]:text-3xl [&_h1]:font-black [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-black [&_h3]:pt-3 [&_h3]:text-xl [&_h3]:font-black [&_img]:mx-auto [&_img]:max-w-full [&_img]:rounded-3xl [&_li]:mr-5 [&_li]:list-disc [&_ol_li]:list-decimal [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2.5 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2.5 [&_th]:font-black"
+      className="blog-content space-y-4 leading-loose text-foreground/90 [&_a]:font-bold [&_a]:text-primary [&_a]:underline [&_blockquote]:rounded-2xl [&_blockquote]:border-r-4 [&_blockquote]:border-primary [&_blockquote]:bg-muted/60 [&_blockquote]:p-4 [&_h1]:pt-4 [&_h1]:text-3xl [&_h1]:font-black [&_h2]:pt-4 [&_h2]:text-2xl [&_h2]:font-black [&_h3]:pt-3 [&_h3]:text-xl [&_h3]:font-black [&_img]:mx-auto [&_img]:aspect-[16/10] [&_img]:w-full [&_img]:cursor-zoom-in [&_img]:rounded-3xl [&_img]:object-cover [&_img]:shadow-lg [&_li]:mr-5 [&_li]:list-disc [&_ol_li]:list-decimal [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2.5 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2.5 [&_th]:font-black"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );

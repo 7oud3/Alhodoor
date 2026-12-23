@@ -233,7 +233,7 @@ export default function LandingPage() {
               <Link key={post.id} href={`/blog/${post.slug}`} className="app-card app-card-hover flex flex-col overflow-hidden">
                 {post.thumbnail && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={post.thumbnail} alt={post.title} className="h-44 w-full object-cover" loading="lazy" />
+                  <img src={post.thumbnail} alt={post.title} className="aspect-[16/10] w-full cursor-zoom-in object-cover object-center transition duration-300 hover:scale-[1.03]" loading="lazy" />
                 )}
                 <div className="flex flex-1 flex-col p-6">
                   <h3 className="text-lg font-black leading-snug">{post.title}</h3>
