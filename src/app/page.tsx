@@ -48,7 +48,7 @@ const FEATURES = [
 ];
 
 export default function LandingPage() {
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const { config } = useAppConfig();
   const [stats, setStats] = useState<PublicStats | null>(null);
   const [posts, setPosts] = useState<BlogEntry[]>([]);
@@ -109,7 +109,9 @@ export default function LandingPage() {
             <span className="text-2xl font-black tracking-tight">{config.appName}</span>
           </Link>
           <div className="mr-auto flex items-center gap-2">
-            {user ? (
+            {isUserLoading ? (
+              <div aria-hidden="true" className="h-11 w-36 animate-pulse rounded-xl bg-muted" />
+            ) : user ? (
               <Button asChild className="h-11 rounded-xl px-5 font-black shadow-lg shadow-primary/25">
                 <Link href="/dashboard">
                   لوحة التحكم <ArrowLeft className="h-4 w-4" />
@@ -150,8 +152,8 @@ export default function LandingPage() {
               asChild
               className="h-14 rounded-2xl bg-white px-9 text-lg font-black text-blue-900 shadow-xl hover:bg-blue-50"
             >
-              <Link href={user ? '/dashboard' : '/signup'}>
-                {user ? 'ادخل لوحة التحكم' : 'ابدأ مجاناً الآن'} <ArrowLeft className="h-5 w-5" />
+              <Link href={isUserLoading ? '#' : user ? '/dashboard' : '/signup'} aria-disabled={isUserLoading}>
+                {isUserLoading ? 'جاري التحميل…' : user ? 'ادخل لوحة التحكم' : 'ابدأ مجاناً الآن'} <ArrowLeft className="h-5 w-5" />
               </Link>
             </Button>
             <Button
@@ -262,8 +264,8 @@ export default function LandingPage() {
           )}
           <div className="mt-12 text-center">
             <Button asChild className="h-14 rounded-2xl px-10 text-lg font-black shadow-lg shadow-primary/25">
-              <Link href={user ? '/dashboard' : '/signup'}>
-                <CalendarCheck className="h-5 w-5" /> {user ? 'ادخل لوحة التحكم' : 'جرّب المنصة مجاناً'}
+              <Link href={isUserLoading ? '#' : user ? '/dashboard' : '/signup'} aria-disabled={isUserLoading}>
+                <CalendarCheck className="h-5 w-5" /> {isUserLoading ? 'جاري التحميل…' : user ? 'ادخل لوحة التحكم' : 'جرّب المنصة مجاناً'}
               </Link>
             </Button>
           </div>
