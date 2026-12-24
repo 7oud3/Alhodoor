@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alhodoor-v3';
+const CACHE_NAME = 'alhodoor-v4';
 const ASSETS_TO_CACHE = ['/', '/dashboard', '/manifest.json', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -42,6 +42,38 @@ self.addEventListener('fetch', (event) => {
         return res;
       }).catch(() => cached);
       return cached || network;
+    })
+  );
+});
+
+
+// ---------- إشعارات دفع (FCM Web Push) ----------
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  const n = data.notification || {};
+  const d = data.data || {};
+  const title = n.title || d.title || 'الحضور';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: n.body || d.body || '',
+    icon: '/api/icon/192',
+    badge: '/api/icon/192',
+    dir: 'rtl',
+    lang: 'ar',
+    tag: d.tag || undefined,
+    data: { href: d.href || (data.fcmOptions && data.fcmOptions.link) || '/notifications' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const href = (event.notification.data && event.notification.data.href) || '/notifications';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ('focus' in client) { client.navigate(href); return client.focus(); }
+      }
+      return clients.openWindow(href);
     })
   );
 });
