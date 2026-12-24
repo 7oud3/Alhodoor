@@ -8,6 +8,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import CookieConsent from '@/components/layout/CookieConsent';
 import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
+import VisitTracker from '@/components/layout/VisitTracker';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import Script from 'next/script';
 
@@ -107,6 +108,7 @@ export default function RootLayout({
                 {children}
                 <CookieConsent />
                 <InstallAppPrompt />
+                <VisitTracker />
                 <ImageLightbox />
               </AppShell>
             </AuthGuard>
