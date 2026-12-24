@@ -100,11 +100,21 @@ export default function PublicProfileView({ uid }: { uid: string }) {
     if (!message.trim() || sending) return;
     setSending(true);
     try {
-      await push(ref(database, `profileMessages/${uid}`), {
+      const saved = await push(ref(database, `profileMessages/${uid}`), {
         name: name.trim().slice(0, 80) || 'زائر',
         message: message.trim().slice(0, 1000),
         createdAt: serverTimestamp(),
       });
+      // إشعار تيليجرام للإدارة — السيرفر بيتحقق من الرسالة بنفسه،
+      // ولو فشل الإشعار الرسالة نفسها بتفضل واصلة عادي.
+      if (saved.key) {
+        void fetch('/api/telegram/profile-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uid, messageId: saved.key }),
+          keepalive: true,
+        }).catch(() => {});
+      }
       setMessage('');
       setSent(true);
       setTimeout(() => setSent(false), 4000);
