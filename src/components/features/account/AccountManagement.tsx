@@ -25,7 +25,6 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Loader2, 
-  KeyRound, 
   Save, 
   Copy, 
   User as UserIcon, 
@@ -41,19 +40,15 @@ import {
   Mail,
   Link as LinkIcon,
   Unlink,
-  Lock,
   Phone
 } from 'lucide-react';
-import { 
-  updateProfile, 
-  sendPasswordResetEmail,
-  updatePassword,
-  reauthenticateWithCredential,
-  signOut, 
-  linkWithCredential, 
-  EmailAuthProvider, 
-  GoogleAuthProvider, 
-  linkWithPopup 
+import {
+  updateProfile,
+  signOut,
+  GoogleAuthProvider,
+  linkWithPopup,
+  unlink,
+  reauthenticateWithPopup,
 } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useState, useRef, useEffect } from 'react';
@@ -106,24 +101,24 @@ export default function AccountManagement() {
   const { toast } = useToast();
   
   const [isSaving, setIsSaving] = useState(false);
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [isRequestingDeletion, setIsRequestingDeletion] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isLinking, setIsLinking] = useState<string | null>(null);
+  const [isUnlinking, setIsUnlinking] = useState<string | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>(DELETION_REASONS[0]);
   const [copied, setCopied] = useState(false);
-  const [showLinkPasswordDialog, setShowLinkPasswordDialog] = useState(false);
-  const [linkPassword, setLinkPassword] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [providerIds, setProviderIds] = useState<string[]>([]);
+  const [unlinkTarget, setUnlinkTarget] = useState<string | null>(null);
   const [customReason, setCustomReason] = useState('');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const userRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const { data: userProfile } = useDoc<any>(userRef);
+
+  useEffect(() => {
+    setProviderIds(user?.providerData?.map((p) => p.providerId) || []);
+  }, [user]);
 
   const form = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -214,20 +209,71 @@ export default function AccountManagement() {
   };
 
 
-  const handleChangePassword = async () => {
-    if (!user?.email) return;
-    if (newPassword.length < 6) { toast({ variant: 'destructive', title: 'كلمة المرور الجديدة 6 أحرف على الأقل' }); return; }
-    if (newPassword !== confirmPassword) { toast({ variant: 'destructive', title: 'كلمتا المرور غير متطابقتين' }); return; }
-    setIsChangingPassword(true);
+  const hasGoogle = providerIds.includes('google.com');
+  const hasEmail = providerIds.includes('password');
+  const canUnlink = providerIds.length > 1;
+
+  const refreshProviders = async () => {
+    await reloadUser();
+    setProviderIds(auth.currentUser?.providerData?.map((p) => p.providerId) || []);
+  };
+
+  const handleLinkGoogle = async () => {
+    if (!user) return;
+    setIsLinking('google.com');
     try {
-      const cred = EmailAuthProvider.credential(user.email, currentPassword);
-      await reauthenticateWithCredential(user, cred);
-      await updatePassword(user, newPassword);
-      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
-      toast({ title: 'تم تغيير كلمة المرور بنجاح' });
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await linkWithPopup(user, provider);
+      await refreshProviders();
+      notifyPlatformEvent('account_updated', 'تم ربط حساب جوجل');
+      toast({ title: 'تم ربط حساب جوجل بنجاح', description: 'تقدر تسجل دخولك بجوجل أو ببريدك من دلوقتي.' });
     } catch (e: any) {
-      toast({ variant: 'destructive', title: 'تعذّر تغيير كلمة المرور', description: 'اتأكد من كلمة المرور الحالية وحاول تاني.' });
-    } finally { setIsChangingPassword(false); }
+      const code = e?.code || '';
+      toast({
+        variant: 'destructive',
+        title: 'تعذّر ربط حساب جوجل',
+        description:
+          code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use'
+            ? 'حساب جوجل ده مربوط بحساب تاني على المنصة.'
+            : code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
+              ? 'اتقفلت نافذة جوجل قبل إتمام الربط.'
+              : 'حاول تاني، ولو المشكلة استمرت سجل خروج ودخول من جديد.',
+      });
+    } finally { setIsLinking(null); }
+  };
+
+  const handleUnlink = async (providerId: string) => {
+    if (!user) return;
+    if (!canUnlink) {
+      toast({ variant: 'destructive', title: 'مش هينفع تلغي الربط', description: 'دي وسيلة الدخول الوحيدة لحسابك. اربط وسيلة تانية الأول.' });
+      return;
+    }
+    setIsUnlinking(providerId);
+    try {
+      try {
+        await unlink(user, providerId);
+      } catch (e: any) {
+        if (e?.code !== 'auth/requires-recent-login') throw e;
+        // إعادة تأكيد الهوية بجوجل لو مربوط، وبعدين إعادة محاولة إلغاء الربط
+        if (!hasGoogle) throw e;
+        await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        await unlink(user, providerId);
+      }
+      setUnlinkTarget(null);
+      await refreshProviders();
+      const label = providerId === 'google.com' ? 'جوجل' : 'البريد';
+      notifyPlatformEvent('account_updated', `تم إلغاء ربط ${label}`);
+      toast({ title: `تم إلغاء ربط ${label}`, description: 'مش هتقدر تسجل دخولك بالوسيلة دي تاني، وباقي وسائل الدخول شغالة زي ما هي.' });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'تعذّر إلغاء الربط',
+        description: e?.code === 'auth/requires-recent-login'
+          ? 'لأمان حسابك سجل خروج ودخول من جديد، وبعدين جرّب إلغاء الربط.'
+          : 'حاول تاني، ولو المشكلة استمرت سجل خروج ودخول من جديد.',
+      });
+    } finally { setIsUnlinking(null); }
   };
 
   const handleRequestDeletion = async () => {
@@ -410,21 +456,114 @@ export default function AccountManagement() {
         <Card className="border-0 shadow-xl rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900">
           <CardHeader className="bg-primary/5 border-b border-primary/10">
             <CardTitle className="text-xl flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-primary" />
-              تغيير كلمة المرور
+              <ShieldCheck className="h-5 w-5 text-primary" />
+              ربط الحسابات
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
-            <Input type="password" placeholder="كلمة المرور الحالية" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
-            <Input type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
-            <Input type="password" placeholder="تأكيد كلمة المرور الجديدة" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
-            <Button onClick={handleChangePassword} disabled={isChangingPassword || !currentPassword || !newPassword} className="w-full h-12 rounded-xl font-black gap-2">
-              {isChangingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-              تغيير كلمة المرور
-            </Button>
-            <Button variant="ghost" disabled={isSendingEmail} onClick={async () => { if (!user?.email) return; setIsSendingEmail(true); try { await sendPasswordResetEmail(auth, user.email); toast({ title: 'اتبعت رابط إعادة التعيين لبريدك' }); } finally { setIsSendingEmail(false); } }} className="w-full h-11 rounded-xl font-bold">
-              نسيت كلمة المرور؟ ابعت رابط إعادة تعيين
-            </Button>
+            <p className="text-sm font-semibold text-muted-foreground">
+              اربط حساب جوجل ببريدك عشان تسجل دخولك بأي وسيلة، وتقدر تلغي ربط أي وسيلة في أي وقت طالما في وسيلة تانية شغالة.
+            </p>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-slate-800 shadow-sm font-black text-lg">
+                  <span className="bg-gradient-to-br from-blue-500 via-red-500 to-amber-500 bg-clip-text text-transparent">G</span>
+                </span>
+                <div className="min-w-0">
+                  <p className="font-black">حساب جوجل</p>
+                  <p className="text-xs font-semibold text-muted-foreground truncate">
+                    {hasGoogle ? (user?.providerData?.find((p) => p.providerId === 'google.com')?.email || 'مربوط بحسابك') : 'مش مربوط لسه'}
+                  </p>
+                </div>
+              </div>
+              {hasGoogle ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge className="rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-bold gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> مربوط
+                  </Badge>
+                  <Button
+                    variant="outline"
+                    disabled={!canUnlink || isUnlinking !== null}
+                    onClick={() => setUnlinkTarget('google.com')}
+                    className="h-10 rounded-xl font-bold gap-1.5 text-rose-600 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600"
+                    title={!canUnlink ? 'دي وسيلة الدخول الوحيدة، اربط وسيلة تانية الأول' : 'إلغاء ربط حساب جوجل'}
+                  >
+                    {isUnlinking === 'google.com' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
+                    إلغاء الربط
+                  </Button>
+                </div>
+              ) : (
+                <Button onClick={handleLinkGoogle} disabled={isLinking !== null} className="h-11 shrink-0 rounded-xl font-black gap-2">
+                  {isLinking === 'google.com' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />}
+                  ربط حساب جوجل
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Mail className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-black">البريد الإلكتروني</p>
+                  <p className="text-xs font-semibold text-muted-foreground truncate" dir="ltr">
+                    {hasEmail ? (user?.email || '') : 'مش مربوط لسه'}
+                  </p>
+                </div>
+              </div>
+              {hasEmail ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge className="rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-bold gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> مربوط
+                  </Badge>
+                  <Button
+                    variant="outline"
+                    disabled={!canUnlink || isUnlinking !== null}
+                    onClick={() => setUnlinkTarget('password')}
+                    className="h-10 rounded-xl font-bold gap-1.5 text-rose-600 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600"
+                    title={!canUnlink ? 'دي وسيلة الدخول الوحيدة، اربط وسيلة تانية الأول' : 'إلغاء ربط البريد'}
+                  >
+                    {isUnlinking === 'password' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
+                    إلغاء الربط
+                  </Button>
+                </div>
+              ) : (
+                <Badge variant="outline" className="shrink-0 rounded-full font-bold">غير مربوط</Badge>
+              )}
+            </div>
+
+            {!canUnlink && (
+              <p className="text-xs font-semibold text-muted-foreground">
+                إلغاء الربط بيظهر لما يكون عندك وسيلتين دخول، عشان حسابك ما يتقفلش عليك.
+              </p>
+            )}
+
+            <AlertDialog open={unlinkTarget !== null} onOpenChange={(open) => { if (!open) setUnlinkTarget(null); }}>
+              <AlertDialogContent dir="rtl" className="rounded-[2rem]">
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="flex items-center gap-2">
+                    <Unlink className="h-5 w-5 text-rose-500" />
+                    إلغاء ربط {unlinkTarget === 'google.com' ? 'حساب جوجل' : 'البريد'}؟
+                  </AlertDialogTitle>
+                  <AlertDialogDescription className="font-semibold">
+                    بعد الإلغاء مش هتقدر تسجل دخولك بالوسيلة دي تاني، لكن حسابك وبياناتك زي ما هما وتقدر تدخل بالوسيلة التانية المربوطة. وتقدر ترجع تربطها في أي وقت من هنا.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="rounded-xl font-bold">تراجع</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={(e) => { e.preventDefault(); if (unlinkTarget) void handleUnlink(unlinkTarget); }}
+                    disabled={isUnlinking !== null}
+                    className="rounded-xl font-black bg-rose-600 hover:bg-rose-700"
+                  >
+                    {isUnlinking !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    تأكيد إلغاء الربط
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </CardContent>
         </Card>
 
