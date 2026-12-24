@@ -24,6 +24,8 @@ import { useAppConfig } from '@/hooks/use-app-config';
 import { Button } from '@/components/ui/button';
 import { WORKER_BASE_URL } from '@/lib/worker';
 import { fetchBlogPosts, type BlogEntry } from '@/lib/blog';
+import SiteFooter from '@/components/layout/SiteFooter';
+import InstallAppButton from '@/components/layout/InstallAppButton';
 
 interface PublicStats {
   users: number;
@@ -92,7 +94,7 @@ export default function LandingPage() {
     {
       icon: Star,
       label: 'متوسط التقييم',
-      value: stats?.ratingAvg ? `${fmt(stats.ratingAvg)} / 5` : 'لا تقييمات بعد',
+      value: stats?.ratingAvg ? `${stats.ratingAvg.toFixed(1)} / 5` : 'لا تقييمات بعد',
     },
     { icon: MessageSquareText, label: 'عدد التقييمات', value: stats ? fmt(stats.reviewsCount) : '—' },
   ];
@@ -102,9 +104,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] w-full max-w-7xl items-center gap-3 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-700 to-sky-500 text-white shadow-lg">
-              <GraduationCap className="h-6 w-6" />
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/favicon.svg" alt={config.appName} className="h-11 w-11 rounded-2xl shadow-lg" />
             <span className="text-2xl font-black tracking-tight">{config.appName}</span>
           </Link>
           <div className="mr-auto flex items-center gap-2">
@@ -116,14 +117,14 @@ export default function LandingPage() {
               </Button>
             ) : (
               <>
-                <Button asChild variant="ghost" className="h-11 rounded-xl px-4 font-black">
+                <Button asChild variant="ghost" className="h-11 rounded-xl px-2.5 font-black sm:px-4">
                   <Link href="/login">
-                    <LogIn className="h-4 w-4" /> تسجيل الدخول
+                    <LogIn className="h-4 w-4" /> <span className="hidden xs:inline sm:inline">تسجيل الدخول</span><span className="sm:hidden">دخول</span>
                   </Link>
                 </Button>
-                <Button asChild className="h-11 rounded-xl px-5 font-black shadow-lg shadow-primary/25">
+                <Button asChild className="h-11 rounded-xl px-3 font-black shadow-lg shadow-primary/25 sm:px-5">
                   <Link href="/signup">
-                    <UserPlus className="h-4 w-4" /> حساب جديد مجاناً
+                    <UserPlus className="h-4 w-4" /> <span className="hidden sm:inline">حساب جديد مجاناً</span><span className="sm:hidden">حساب جديد</span>
                   </Link>
                 </Button>
               </>
@@ -200,29 +201,60 @@ export default function LandingPage() {
           <h2 className="flex items-center justify-center gap-2 text-center text-3xl font-black">
             <Star className="h-7 w-7 fill-amber-400 text-amber-400" /> تقييمات المستخدمين
           </h2>
-          {stats && stats.reviews.length > 0 ? (
-            <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {stats.reviews.map((review, i) => (
-                <figure key={i} className="app-card p-6">
-                  <div className="flex items-center gap-1" aria-label={`تقييم ${review.rating} من 5`}>
-                    {Array.from({ length: 5 }).map((_, s) => (
-                      <Star
-                        key={s}
-                        className={
-                          s < review.rating
-                            ? 'h-5 w-5 fill-amber-400 text-amber-400'
-                            : 'h-5 w-5 text-muted-foreground/40'
-                        }
-                      />
+          <p className="mx-auto mt-3 max-w-2xl text-center font-semibold text-muted-foreground">
+            تقييمات حقيقية من معلمين بيستخدموا المنصة، من غير أي تقييمات وهمية.
+          </p>
+
+          {stats && stats.reviewsCount > 0 ? (
+            <>
+              <div className="app-card mx-auto mt-10 grid max-w-3xl items-center gap-8 p-7 sm:grid-cols-[auto_1fr] sm:p-9">
+                <div className="text-center">
+                  <p className="text-6xl font-black tabular-nums">{stats.ratingAvg?.toFixed(1) ?? '—'}</p>
+                  <div className="mt-2 flex items-center justify-center gap-1" aria-label="متوسط التقييم">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star key={i} className={i < Math.round(stats.ratingAvg ?? 0) ? 'h-6 w-6 fill-amber-400 text-amber-400' : 'h-6 w-6 text-muted-foreground/40'} />
                     ))}
                   </div>
-                  <blockquote className="mt-3 font-semibold leading-relaxed">{review.comment}</blockquote>
-                  <figcaption className="mt-4 flex items-center gap-2 font-black">
-                    <UserCheck className="h-5 w-5 text-primary" /> {review.name}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+                  <p className="mt-2 font-bold text-muted-foreground">من {fmt(stats.reviewsCount)} تقييم حقيقي</p>
+                </div>
+                <div className="space-y-2.5">
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = stats.reviews.filter((r) => r.rating === star).length;
+                    const pct = stats.reviews.length ? Math.round((count / stats.reviews.length) * 100) : 0;
+                    return (
+                      <div key={star} className="flex items-center gap-3 font-black">
+                        <span className="flex w-10 items-center gap-1 tabular-nums">{star} <Star className="h-4 w-4 fill-amber-400 text-amber-400" /></span>
+                        <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`نسبة تقييمات ${star} نجوم`}>
+                          <div className="h-full rounded-full bg-gradient-to-l from-amber-400 to-amber-500 transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="w-12 text-left tabular-nums text-muted-foreground">{pct}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+                {stats.reviews.map((review, i) => (
+                  <figure key={i} className="app-card app-card-hover flex flex-col p-6">
+                    <div className="flex items-center gap-1" aria-label={`تقييم ${review.rating} من 5`}>
+                      {Array.from({ length: 5 }).map((_, s2) => (
+                        <Star key={s2} className={s2 < review.rating ? 'h-5 w-5 fill-amber-400 text-amber-400' : 'h-5 w-5 text-muted-foreground/40'} />
+                      ))}
+                      <span className="mr-auto rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">مستخدم موثّق</span>
+                    </div>
+                    <blockquote className="mt-3 flex-1 font-semibold leading-relaxed">{review.comment}</blockquote>
+                    <figcaption className="mt-5 flex items-center gap-3 border-t border-border/60 pt-4">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600/10 text-lg font-black text-blue-700 dark:text-sky-300">
+                        {review.name.trim().charAt(0) || 'م'}
+                      </span>
+                      <span className="font-black">{review.name.trim() || 'مستخدم الحضور'}</span>
+                      <UserCheck className="mr-auto h-5 w-5 text-primary" />
+                    </figcaption>
+                  </figure>
+                ))}
+              </div>
+            </>
           ) : (
             <p className="mx-auto mt-8 max-w-xl text-center font-semibold text-muted-foreground">
               لسه مفيش تقييمات منشورة. أول تقييمات حقيقية من المستخدمين هتظهر هنا.
@@ -269,20 +301,22 @@ export default function LandingPage() {
         </section>
       )}
 
-      <footer className="border-t border-border/60 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 text-center sm:px-6">
-          <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-black">
-            <Link href="/blog" className="hover:text-primary">المدونة</Link>
-            <Link href="/pages/about-us" className="hover:text-primary">من نحن</Link>
-            <Link href="/pages/services" className="hover:text-primary">خدماتنا</Link>
-            <Link href="/pages/privacy-policy" className="hover:text-primary">سياسة الخصوصية</Link>
-            <Link href="/pages/terms-conditions" className="hover:text-primary">اتفاقية الاستخدام</Link>
-            <Link href="/pages/disclaimer" className="hover:text-primary">إخلاء المسؤولية</Link>
-            <Link href="/pages/contact-us" className="hover:text-primary">اتصل بنا</Link>
-          </nav>
-          <p className="text-sm font-bold text-muted-foreground">{config.appName} — منصة إدارة الحضور للمعلمين</p>
+      <section className="border-t border-border/60">
+        <div className="mx-auto flex max-w-7xl flex-col items-center px-4 py-16 text-center sm:px-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/api/icon/192" alt="تطبيق الحضور" className="h-24 w-24 rounded-[1.75rem] shadow-2xl" />
+          <h2 className="mt-6 text-3xl font-black sm:text-4xl">حمّل تطبيق الحضور على جهازك</h2>
+          <p className="mx-auto mt-3 max-w-2xl font-semibold leading-relaxed text-muted-foreground">
+            وصول أسرع من الشاشة الرئيسية، شغل أوفلاين، وإشعارات فورية على جهازك حتى والتطبيق مقفول.
+            لو كنسلت إشعار التثبيت المنبثق، الزر ده موجود هنا دايماً.
+          </p>
+          <div className="mt-8">
+            <InstallAppButton />
+          </div>
         </div>
-      </footer>
+      </section>
+
+      <SiteFooter />
     </div>
   );
 }
