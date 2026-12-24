@@ -10,6 +10,7 @@ import {
   Crown,
   Info,
   Megaphone,
+  MessageCircle,
   ShieldCheck,
   AlertTriangle,
   Wallet,
@@ -32,6 +33,7 @@ const TYPE_STYLE: Record<NotificationType, { icon: React.ElementType; classes: s
   package: { icon: Crown, classes: 'bg-amber-500/10 text-amber-600 dark:text-amber-300' },
   broadcast: { icon: Megaphone, classes: 'bg-blue-600/10 text-blue-600 dark:text-sky-300' },
   system: { icon: BellRing, classes: 'bg-slate-500/10 text-slate-600 dark:text-slate-300' },
+  message: { icon: MessageCircle, classes: 'bg-blue-500/10 text-blue-600 dark:text-blue-300' },
 };
 
 export function NotificationIcon({ type }: { type?: NotificationType }) {
