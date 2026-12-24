@@ -7,6 +7,7 @@ import AuthGuard from '@/components/layout/AuthGuard';
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import CookieConsent from '@/components/layout/CookieConsent';
+import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import Script from 'next/script';
 
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
       { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '512x512' },
     ],
     shortcut: [{ url: '/favicon.svg?v=4', type: 'image/svg+xml' }],
-    apple: [{ url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '180x180' }],
+    apple: [{ url: '/api/icon/180', type: 'image/png', sizes: '180x180' }],
   },
   openGraph: {
     title: 'الحضور',
@@ -105,6 +106,7 @@ export default function RootLayout({
               <AppShell>
                 {children}
                 <CookieConsent />
+                <InstallAppPrompt />
                 <ImageLightbox />
               </AppShell>
             </AuthGuard>

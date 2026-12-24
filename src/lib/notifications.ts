@@ -50,6 +50,27 @@ export async function createNotification(
       read: false,
       createdAt: serverTimestamp(),
     });
+    // إشعار دفع حقيقي لأجهزة المستخدم عبر الـ Worker (أفضل جهد، لا يكسر العملية).
+    void (async () => {
+      try {
+        const { getAuth } = await import('firebase/auth');
+        const current = getAuth().currentUser;
+        if (!current) return;
+        const idToken = await current.getIdToken();
+        const { WORKER_BASE_URL } = await import('@/lib/worker');
+        await fetch(`${WORKER_BASE_URL}/push/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            idToken,
+            uid,
+            title: input.title,
+            body: input.body || '',
+            href: input.href || '/notifications',
+          }),
+        });
+      } catch { /* الدفع إضافة جانبية */ }
+    })();
   } catch {
     // الإشعار إضافة جانبية؛ فشله لا يجب أن يكسر العملية الأصلية.
   }

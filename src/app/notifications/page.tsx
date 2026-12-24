@@ -4,6 +4,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { PageHeader, PageHeaderDescription, PageHeaderTitle } from '@/components/layout/PageHeader';
 import { NotificationRow } from '@/components/layout/NotificationsBell';
 import { useNotifications } from '@/hooks/use-notifications';
+import PushNotificationsCard from '@/components/layout/PushNotificationsCard';
 
 export default function NotificationsPage() {
   const { items, unreadCount, markRead, markAllRead } = useNotifications();
@@ -17,6 +18,7 @@ export default function NotificationsPage() {
         </PageHeaderDescription>
       </PageHeader>
 
+      <PushNotificationsCard />
       <div className="app-card p-2 sm:p-3">
         <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-1">
           <p className="text-sm font-black text-muted-foreground">
