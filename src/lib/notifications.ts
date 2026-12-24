@@ -22,7 +22,8 @@ export type NotificationType =
   | 'withdrawal'
   | 'package'
   | 'broadcast'
-  | 'system';
+  | 'system'
+  | 'message';
 
 export interface AppNotification {
   id: string;

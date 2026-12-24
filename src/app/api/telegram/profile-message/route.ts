@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendTelegramNotification } from '@/lib/server/telegram';
 import { RTDB_URL } from '@/lib/public-profile';
+import { WORKER_BASE_URL } from '@/lib/worker';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /**
- * رسالة جديدة على صفحة بروفايل عامة → إشعار تيليجرام (بوت الأدمن + القناة).
+ * رسالة جديدة على صفحة بروفايل عامة → إشعار تيليجرام (بوت الأدمن + القناة)
+ * + إشعار لصاحب الصفحة في جرس لوحة التحكم وعلى جهازه عبر الـ Worker.
  *
  * الزائر ممكن يكون مش مسجّل دخول، فمفيش ID token. عشان محدش يزحم
  * التيليجرام من بره، السيرفر بيتحقق بنفسه إن الرسالة موجودة فعلاً في
@@ -84,14 +86,27 @@ export async function POST(req: NextRequest) {
   notified.set(key, now);
   const owner = clean(profile?.name, 80) || 'مستخدم الحضور';
   const sender = clean(message?.name, 80) || 'زائر';
-  const result = await sendTelegramNotification(
-    [
-      '💬 رسالة جديدة على صفحة بروفايل في الحضور',
-      `الصفحة: ${owner}`,
-      `من: ${sender}`,
-      `الرسالة: ${text}`,
-      `الرابط: https://www.alhodoor.site/u/${uid}`,
-    ].join('\n'),
-  );
-  return NextResponse.json({ ok: true, ...result });
+  // التيليجرام للأدمن، وإشعار صاحب الصفحة (جرس + جهاز) من الـ Worker
+  // اللي بيتحقق من الرسالة بنفسه وبيعمل إشعار واحد بس لكل رسالة.
+  const [result, ownerNotify] = await Promise.all([
+    sendTelegramNotification(
+      [
+        '💬 رسالة جديدة على صفحة بروفايل في الحضور',
+        `الصفحة: ${owner}`,
+        `من: ${sender}`,
+        `الرسالة: ${text}`,
+        `الرابط: https://www.alhodoor.site/u/${uid}`,
+      ].join('\n'),
+    ),
+    fetch(`${WORKER_BASE_URL}/profile-message/notify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid, messageId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+    })
+      .then(async (res) => (await res.json().catch(() => null)) || { ok: false })
+      .catch(() => ({ ok: false })),
+  ]);
+  return NextResponse.json({ ok: true, ...result, ownerNotify });
 }
