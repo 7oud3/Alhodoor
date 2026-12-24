@@ -5,6 +5,7 @@ import { ArrowRight, CalendarDays, Tag } from 'lucide-react';
 import type { BlogEntry } from '@/lib/blog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import SiteFooter from '@/components/layout/SiteFooter';
 
 /** عرض محتوى المدونة بنفس المكتوب لكن بـCSS المنصة. */
 export function BlogContent({ html }: { html: string }) {
@@ -65,6 +66,7 @@ export function BlogArticle({ entry, backHref, backLabel }: { entry: BlogEntry; 
           </Button>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
