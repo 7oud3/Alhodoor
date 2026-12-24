@@ -53,6 +53,16 @@ function safeMonthLabel(month: unknown): string {
   return format(parse(month, 'yyyy-MM', new Date()), 'MMMM yyyy', { locale: ar });
 }
 
+/** المحفظة المتوقعة من بداية الرقم: 010 فودافون، 011 اتصالات، 012 أورنج. */
+function walletMethodForNumber(raw: string): WalletMethod | null {
+  const digits = raw.replace(/\D/g, '');
+  const local = digits.startsWith('20') && digits.length === 12 ? `0${digits.slice(2)}` : digits;
+  if (local.startsWith('010')) return 'vf_cash';
+  if (local.startsWith('011')) return 'et_cash';
+  if (local.startsWith('012')) return 'or_cash';
+  return null;
+}
+
 function safeDateLabel(value: unknown, pattern: string): string {
   const date = new Date(value as string);
   return Number.isNaN(date.getTime()) ? 'تاريخ غير محدد' : format(date, pattern, { locale: ar });
@@ -181,6 +191,11 @@ export default function ParentPortalPage() {
     if (!Number.isInteger(amount) || amount < 5 || amount > 10000) {
       setFeeState('error');
       setFeeMessage('مبلغ المصاريف لازم يكون رقم صحيح من 5 لـ10000 جنيه.');
+      return;
+    }
+    if (feeMethod === 'or_cash' && amount <= 10) {
+      setFeeState('error');
+      setFeeMessage('أورنج كاش بيقبل مبالغ أكبر من 10 جنيه بس. زوّد المبلغ أو اختر محفظة تانية.');
       return;
     }
     if (!/^01[0125]\d{8}$/.test(number)) {
@@ -366,7 +381,11 @@ export default function ParentPortalPage() {
                   inputMode="tel"
                   dir="ltr"
                   value={feeNumber}
-                  onChange={(e) => setFeeNumber(e.target.value)}
+                  onChange={(e) => {
+                    setFeeNumber(e.target.value);
+                    const detected = walletMethodForNumber(e.target.value);
+                    if (detected) setFeeMethod(detected);
+                  }}
                   placeholder="01xxxxxxxxx"
                   disabled={feeState === 'creating' || feeState === 'pending'}
                   className="w-full h-12 rounded-2xl border border-border bg-muted/50 px-4 font-black text-foreground text-left outline-none focus:border-emerald-400 focus:bg-card text-card-foreground disabled:opacity-60"
