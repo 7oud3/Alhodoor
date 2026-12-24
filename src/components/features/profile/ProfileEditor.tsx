@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ref, onValue, update, serverTimestamp } from 'firebase/database';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useDatabase, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { isAdminEmail } from '@/lib/constants';
 import {
   BadgeCheck,
   Check,
@@ -42,10 +41,13 @@ export default function ProfileEditor() {
   const [account, setAccount] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [profileExists, setProfileExists] = useState(false);
+  const badgeSyncRef = useRef('');
 
   useEffect(() => {
     if (!user) return;
     const off1 = onValue(ref(database, `publicProfiles/${user.uid}`), (snap) => {
+      setProfileExists(snap.exists());
       if (snap.exists()) setForm((f) => ({ ...f, ...snap.val() }));
     });
     const off3 = onSnapshot(doc(firestore, 'users', user.uid), (snap) => {
@@ -56,6 +58,22 @@ export default function ProfileEditor() {
       off3();
     };
   }, [database, firestore, user]);
+
+  // علامة التوثيق مصدرها حساب Firestore، وصفحة البروفايل بتقرأ من RTDB.
+  // لو الصفحة موجودة والعلامة مش متزامنة، زامنها تلقائياً (قواعد RTDB
+  // بتسمح لصاحب الصفحة بس لو القيمة مطابقة لسجل verifiedUsers بتاع الإدارة،
+  // أو لو حسابه من حسابات الإدارة).
+  useEffect(() => {
+    if (!user || !account || !profileExists) return;
+    const accountVerified = !!account.isVerified;
+    if (!!form.isVerified === accountVerified) return;
+    const signature = `${user.uid}:${accountVerified}`;
+    if (badgeSyncRef.current === signature) return;
+    badgeSyncRef.current = signature;
+    update(ref(database, `publicProfiles/${user.uid}`), {
+      isVerified: accountVerified,
+    }).catch(() => {});
+  }, [database, user, account, profileExists, form.isVerified]);
 
   if (isUserLoading) {
     return (
@@ -83,7 +101,7 @@ export default function ProfileEditor() {
       ? `${window.location.origin}/u/${user.uid}`
       : `/u/${user.uid}`;
   const photoURL = account?.photoURL || user.photoURL || form.photoURL || '';
-  const verified = !!account?.isVerified || !!form.isVerified;
+  const verified = account ? !!account.isVerified : !!form.isVerified;
 
   const save = async () => {
     setSaving(true);
@@ -100,13 +118,13 @@ export default function ProfileEditor() {
         data[f.key] = String((form as any)[f.key] || '').trim().slice(0, 300);
       }
       await update(ref(database, `publicProfiles/${user.uid}`), data);
-      // التوثيق بييجي من الإدارة: حسابات الإدارة تقدر تزامنه لصفحة البروفايل،
-      // وباقي الحسابات الموثقة الإدارة بتزامنها عند التوثيق من لوحتها.
-      if (isAdminEmail(user.email)) {
-        await update(ref(database, `publicProfiles/${user.uid}`), {
-          isVerified: verified,
-        }).catch(() => {});
-      }
+      // مزامنة علامة التوثيق لصفحة البروفايل: قواعد RTDB بتقبلها من صاحب
+      // الصفحة لو مطابقة لسجل الإدارة verifiedUsers، ومن حسابات الإدارة دايماً.
+      // كده اللي اتوثق قبل ما يعمل صفحته تظهر علامته أول ما يحفظها.
+      badgeSyncRef.current = '';
+      await update(ref(database, `publicProfiles/${user.uid}`), {
+        isVerified: verified,
+      }).catch(() => {});
       toast({ title: 'اتحفظت صفحة البروفايل', description: 'رابطك العام جاهز للمشاركة.' });
     } catch {
       toast({ variant: 'destructive', title: 'تعذّر الحفظ، حاول تاني' });
