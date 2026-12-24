@@ -1,5 +1,5 @@
 {
-  "name": "الحضور — منصة المعلم",
+  "name": "الحضور",
   "short_name": "الحضور",
   "description": "تطبيق إدارة الطلاب والحضور والمدفوعات للمعلم، يعمل أونلاين وأوفلاين مع إشعارات فورية.",
   "id": "/dashboard",
@@ -16,7 +16,7 @@
     { "src": "/api/icon/192", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/api/icon/512", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/api/icon/512?maskable=1", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "/favicon.svg?v=4", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "/favicon.svg?v=5", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
     { "name": "لوحة التحكم", "url": "/dashboard", "icons": [{ "src": "/api/icon/192", "sizes": "192x192", "type": "image/png" }] },
