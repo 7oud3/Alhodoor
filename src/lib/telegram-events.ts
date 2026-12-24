@@ -1,9 +1,9 @@
 import { getAuth } from 'firebase/auth';
-import { WORKER_BASE_URL } from '@/lib/worker';
 
 /**
  * إشعارات عمليات المنصة على تيليجرام (بوت الأدمن + قناة الإشعارات).
- * الإرسال بيتم من الـ Worker بعد التحقق من Firebase ID token،
+ * الإرسال بيتم من سيرفر Vercel (/api/telegram/event) بعد التحقق من
+ * Firebase ID token، وقيم تيليجرام من متغيرات بيئة Vercel فقط،
  * فمفيش أي توكن في الواجهة. الدالة لا ترمي أخطاء أبداً ولا تعطّل العملية.
  */
 export type PlatformEvent =
@@ -22,7 +22,7 @@ export function notifyPlatformEvent(event: PlatformEvent, details?: string) {
     const user = getAuth().currentUser;
     if (!user) return;
     void user.getIdToken()
-      .then((idToken) => fetch(`${WORKER_BASE_URL}/telegram/event`, {
+      .then((idToken) => fetch('/api/telegram/event', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken, event, details: (details || '').slice(0, 500) }),
