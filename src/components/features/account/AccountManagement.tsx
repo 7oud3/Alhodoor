@@ -104,6 +104,9 @@ export default function AccountManagement() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingEmailLink, setIsSendingEmailLink] = useState(false);
   const [emailLinkSent, setEmailLinkSent] = useState(false);
+  const [emailLinkSentTo, setEmailLinkSentTo] = useState('');
+  const [linkEmail, setLinkEmail] = useState('');
+  const [linkGoogleEmail, setLinkGoogleEmail] = useState('');
   const [providersVersion, setProvidersVersion] = useState(0);
   const [isRequestingDeletion, setIsRequestingDeletion] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -151,6 +154,15 @@ export default function AccountManagement() {
         });
     }
   }, [userProfile, user, form]);
+
+  const linkEmailInitializedFor = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user || linkEmailInitializedFor.current === user.uid) return;
+    linkEmailInitializedFor.current = user.uid;
+    // يظهر البريد الحالي كنقطة بداية فقط، والحقل قابل للتعديل لأي بريد آخر.
+    setLinkEmail(user.email || '');
+  }, [user]);
 
   const onProfileSubmit = async (values: z.infer<typeof profileFormSchema>) => {
     if (!user || !firestore) return;
@@ -214,12 +226,22 @@ export default function AccountManagement() {
   const hasEmail = providerIds.includes('password');
   void providersVersion;
 
+  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
   const handleLinkGoogle = async () => {
     if (!user) return;
+    const googleEmail = linkGoogleEmail.trim().toLowerCase();
+    if (googleEmail && !isValidEmail(googleEmail)) {
+      toast({ variant: 'destructive', title: 'اكتب بريد جوجل صحيح', description: 'سيب الحقل فاضي لو عايز تختار الحساب من نافذة جوجل، أو اكتب بريد الحساب اللي عايز تربطه.' });
+      return;
+    }
     setIsLinking('google');
     try {
       const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
+      provider.setCustomParameters({
+        prompt: 'select_account',
+        ...(googleEmail ? { login_hint: googleEmail } : {}),
+      });
       await linkWithPopup(user, provider);
       await reloadUser();
       setProvidersVersion((value) => value + 1);
@@ -235,7 +257,7 @@ export default function AccountManagement() {
             ? 'حساب جوجل ده مربوط بحساب تاني في المنصة.'
             : code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
               ? 'اتقفلت نافذة جوجل قبل إكمال الربط.'
-              : 'حاول تاني، واتأكد إن حساب جوجل هو نفس بريد حسابك لو أمكن.',
+              : 'حاول تاني واختار أي حساب جوجل عايز تربطه، مش لازم يكون نفس بريد حسابك.',
       });
     } finally {
       setIsLinking(null);
@@ -261,10 +283,16 @@ export default function AccountManagement() {
         await unlink(user, providerId);
       }
       setUnlinkTarget(null);
+      if (providerId === 'password') {
+        setLinkEmail('');
+        setEmailLinkSent(false);
+        setEmailLinkSentTo('');
+      }
+      if (providerId === 'google.com') setLinkGoogleEmail('');
       await reloadUser();
       setProvidersVersion((value) => value + 1);
       notifyPlatformEvent('account_updated', `تم إلغاء ربط ${label}`);
-      toast({ title: `تم إلغاء ربط ${label}`, description: 'مش هتقدر تسجل دخولك بالوسيلة دي تاني، وباقي وسائل الدخول شغالة زي ما هي. وتقدر ترجع تربطها في أي وقت من هنا.' });
+      toast({ title: `تم إلغاء ربط ${label}`, description: providerId === 'password' ? 'تقدر دلوقتي تكتب أي بريد تاني في حقل الربط وتربطه بنفس حسابك.' : 'تقدر دلوقتي تربط أي حساب جوجل تاني من هنا.' });
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -279,14 +307,19 @@ export default function AccountManagement() {
   };
 
   const handleLinkEmail = async () => {
-    if (!user?.email) return;
+    const emailToLink = linkEmail.trim().toLowerCase();
+    if (!isValidEmail(emailToLink)) {
+      toast({ variant: 'destructive', title: 'اكتب البريد اللي عايز تربطه', description: 'تقدر تكتب أي بريد إلكتروني، مش لازم يكون نفس بريد حساب جوجل.' });
+      return;
+    }
     setIsSendingEmailLink(true);
     try {
-      await sendEmailLinkForAccountLinking(auth, user.email);
+      await sendEmailLinkForAccountLinking(auth, emailToLink);
       setEmailLinkSent(true);
+      setEmailLinkSentTo(emailToLink);
       toast({
         title: 'اتبعت رابط ربط البريد',
-        description: 'افتح بريدك واضغط الرابط وانت مسجل دخولك بجوجل، وهيتربط البريد بنفس الحساب.',
+        description: `افتح ${emailToLink} واضغط الرابط وانت مسجل دخولك، وهيتربط البريد ده بنفس حسابك.`,
       });
     } catch (error: any) {
       toast({
@@ -485,17 +518,17 @@ export default function AccountManagement() {
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
             <p className="text-sm font-bold leading-relaxed text-muted-foreground">
-              الدخول بقى بالبريد بس من غير كلمة مرور. اربط حساب جوجل عشان تدخل بيه كمان، أو اربط بريدك لو داخل بجوجل.
+              الدخول بقى بالبريد بس من غير كلمة مرور. بعد إلغاء الربط تقدر تربط أي بريد أو أي حساب جوجل تاني، مش لازم نفس الحساب القديم.
             </p>
 
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
+            <div className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm dark:bg-slate-800">
                   <svg className="h-5 w-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z"/></svg>
                 </span>
                 <div className="min-w-0">
                   <p className="font-black">حساب جوجل</p>
-                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{googleProvider?.email || 'مش مربوط لسه'}</p>
+                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{googleProvider?.email || 'مش مربوط — اختار أي حساب جوجل'}</p>
                 </div>
               </div>
               {hasGoogle ? (
@@ -507,21 +540,34 @@ export default function AccountManagement() {
                   </Button>
                 </div>
               ) : (
-                <Button type="button" onClick={handleLinkGoogle} disabled={isLinking !== null} className="h-11 shrink-0 rounded-xl font-black gap-2">
-                  {isLinking === 'google' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />}
-                  ربط حساب جوجل
-                </Button>
+                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-72">
+                  <Input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    dir="ltr"
+                    aria-label="بريد حساب جوجل اللي عايز تربطه"
+                    placeholder="بريد حساب جوجل (اختياري)"
+                    value={linkGoogleEmail}
+                    onChange={(event) => setLinkGoogleEmail(event.target.value)}
+                    className="h-11 rounded-xl border-0 bg-white text-left font-bold dark:bg-slate-900"
+                  />
+                  <Button type="button" onClick={handleLinkGoogle} disabled={isLinking !== null} className="h-11 rounded-xl font-black gap-2">
+                    {isLinking === 'google' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />}
+                    ربط أي حساب جوجل
+                  </Button>
+                </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
+            <div className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                   <Mail className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
                   <p className="font-black">الدخول برابط البريد</p>
-                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{emailProvider?.email || user?.email || 'مش مربوط لسه'}</p>
+                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{emailProvider?.email || 'مش مربوط — اكتب أي بريد للربط'}</p>
                 </div>
               </div>
               {hasEmail ? (
@@ -533,16 +579,33 @@ export default function AccountManagement() {
                   </Button>
                 </div>
               ) : (
-                <Button type="button" variant="outline" onClick={handleLinkEmail} disabled={isSendingEmailLink || !user?.email} className="h-11 shrink-0 rounded-xl font-black gap-2">
-                  {isSendingEmailLink ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-                  ربط البريد
-                </Button>
+                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-72">
+                  <Input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    dir="ltr"
+                    aria-label="البريد اللي عايز تربطه"
+                    placeholder="اكتب أي بريد للربط"
+                    value={linkEmail}
+                    onChange={(event) => {
+                      setLinkEmail(event.target.value);
+                      setEmailLinkSent(false);
+                      setEmailLinkSentTo('');
+                    }}
+                    className="h-11 rounded-xl border-0 bg-white text-left font-bold dark:bg-slate-900"
+                  />
+                  <Button type="button" variant="outline" onClick={handleLinkEmail} disabled={isSendingEmailLink || !isValidEmail(linkEmail)} className="h-11 rounded-xl font-black gap-2">
+                    {isSendingEmailLink ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                    إرسال رابط الربط
+                  </Button>
+                </div>
               )}
             </div>
 
             {emailLinkSent && !hasEmail && (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-                اتبعت رابط الربط لبريدك. افتحه واضغط الرابط وانت لسه مسجل دخولك، وهيتربط البريد بنفس حساب جوجل.
+                اتبعت رابط الربط إلى <span dir="ltr" className="font-black">{emailLinkSentTo}</span>. افتح البريد ده واضغط الرابط وانت لسه مسجل دخولك، وهيتربط بنفس حسابك.
               </div>
             )}
 
