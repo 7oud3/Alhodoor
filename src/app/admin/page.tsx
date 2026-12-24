@@ -6,7 +6,7 @@ import { collection, onSnapshot, collectionGroup, doc, deleteDoc, updateDoc } fr
 import { useEffect, useState, useMemo } from 'react';
 import { PageHeader, PageHeaderTitle, PageHeaderDescription } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2, Users, UserCircle, Database, Settings, BadgeCheck, ShieldCheck, Zap, Wallet, Trash2, MessageSquare, Newspaper, Megaphone, TicketPercent, Landmark, SlidersHorizontal, ChevronLeft } from 'lucide-react';
+import { ArrowLeft, Loader2, Star, Users, UserCircle, Database, Settings, BadgeCheck, ShieldCheck, Zap, Wallet, Trash2, MessageSquare, Newspaper, Megaphone, TicketPercent, Landmark, SlidersHorizontal, ChevronLeft } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -87,6 +87,9 @@ export default function AdminPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => router.push('/admin/withdrawals')} className="rounded-xl font-bold gap-2 h-11 border-primary/20">
               <Wallet className="h-4 w-4" /> طلبات السحب
+          </Button>
+          <Button variant="outline" onClick={() => router.push('/admin/reviews')} className="rounded-xl font-bold gap-2 h-11 border-primary/20">
+              <Star className="h-4 w-4" /> التقييمات
           </Button>
           <Button variant="outline" onClick={() => router.push('/admin/settings')} className="rounded-xl font-bold gap-2 h-11 border-primary/20">
               <Settings className="h-4 w-4" /> الإعدادات

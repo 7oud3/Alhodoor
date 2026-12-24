@@ -27,7 +27,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import Link from 'next/link';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -74,6 +73,8 @@ export default function StudentManagement() {
   const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
   const [selectedStudentForQR, setSelectedStudentForQR] = useState<Student | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [deletingStudent, setDeletingStudent] = useState<Student | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -144,9 +145,17 @@ export default function StudentManagement() {
     form.reset({ name: '', grade: gradeFromUrl || '', groupId: '', parentPhone: '', customCode: '' });
   };
   
-  const handleDelete = (studentId: string) => {
-    deleteStudent(studentId);
-    toast({ variant: "destructive", title: "تم الحذف", description: "تم مسح بيانات الطالب." });
+  const handleDelete = async () => {
+    if (!deletingStudent || isDeleting) return;
+    const target = deletingStudent;
+    // اقفل النافذة الأول قبل ما الصف يتشال من الجدول، عشان الموقع ميعلّقش
+    setDeletingStudent(null);
+    setIsDeleting(true);
+    const ok = await deleteStudent(target.id);
+    setIsDeleting(false);
+    toast(ok
+      ? { variant: "destructive", title: "تم الحذف", description: `تم مسح بيانات الطالب ${target.name}.` }
+      : { variant: "destructive", title: "معرفناش نحذف", description: "حصلت مشكلة، حاول تاني." });
   };
 
   const handleArchive = (student: Student) => {
@@ -237,28 +246,13 @@ export default function StudentManagement() {
                                             أرشفة الطالب
                                         </DropdownMenuItem>
                                         
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <div className="relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-bold text-destructive hover:bg-rose-50">
-                                                    <Trash2 className="h-4 w-4" />
-                                                    حذف نهائي
-                                                </div>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent className="rounded-[2rem]">
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle className="text-right">هل أنت متأكد؟</AlertDialogTitle>
-                                                    <AlertDialogDescription className="text-right">
-                                                    هذا الإجراء سيحذف الطالب ({student.name}) نهائياً بكافة سجلاته. لا يمكن التراجع.
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter className="flex-row-reverse gap-2">
-                                                    <AlertDialogAction onClick={() => handleDelete(student.id)} className="bg-destructive hover:bg-destructive/90 rounded-xl">
-                                                    حذف
-                                                    </AlertDialogAction>
-                                                    <AlertDialogCancel className="rounded-xl">إلغاء</AlertDialogCancel>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
+                                        <DropdownMenuItem
+                                            className="rounded-lg gap-2 font-bold text-destructive focus:bg-rose-50"
+                                            onSelect={() => setDeletingStudent(student)}
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                            حذف نهائي
+                                        </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </TableCell>
@@ -458,6 +452,23 @@ export default function StudentManagement() {
           onOpenChange={(isOpen) => !isOpen && setSelectedStudentForQR(null)}
         />
       )}
+      <AlertDialog open={!!deletingStudent} onOpenChange={(open) => { if (!open) setDeletingStudent(null); }}>
+        <AlertDialogContent className="rounded-[2rem]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-right">هل أنت متأكد؟</AlertDialogTitle>
+            <AlertDialogDescription className="text-right">
+              هذا الإجراء سيحذف الطالب ({deletingStudent?.name}) نهائياً بكافة سجلاته. لا يمكن التراجع.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={() => void handleDelete()} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90 rounded-xl">
+              {isDeleting ? 'جاري الحذف…' : 'حذف'}
+            </AlertDialogAction>
+            <AlertDialogCancel className="rounded-xl">إلغاء</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }

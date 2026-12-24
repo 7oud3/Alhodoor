@@ -51,6 +51,7 @@ import {
 import { signOut as firebaseSignOut } from 'firebase/auth';
 import SyncIndicator from './SyncIndicator';
 import NotificationsBell from './NotificationsBell';
+import ReviewPopup from '@/components/features/reviews/ReviewPopup';
 import { ModeToggle } from './ModeToggle';
 import { Button } from '@/components/ui/button';
 
@@ -538,6 +539,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       </nav>
-    </div>
+          {user && <ReviewPopup />}
+</div>
   );
 }
