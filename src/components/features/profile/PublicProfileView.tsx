@@ -28,6 +28,7 @@ import {
   User,
   Youtube,
 } from 'lucide-react';
+import { BanterLoader } from '@/components/ui/banter-loader';
 import {
   PublicProfile,
   ProfileMessage,
@@ -136,7 +137,7 @@ export default function PublicProfileView({ uid }: { uid: string }) {
     <div className="fixed inset-0 z-[100] overflow-y-auto bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white" dir="rtl">
       {loading ? (
         <div className="flex h-full items-center justify-center">
-          <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
+          <BanterLoader label="جاري تحميل البروفايل..." />
         </div>
       ) : !profile ? (
         <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
