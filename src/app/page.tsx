@@ -67,20 +67,29 @@ export default function LandingPage() {
         .catch(() => {});
     };
     loadStats();
-    const onCounted = () => loadStats();
+    const onCounted = (e: Event) => {
+      const visitors = (e as CustomEvent).detail?.visitors;
+      if (typeof visitors === 'number') {
+        setStats((s) => (s ? { ...s, visitors: Math.max(s.visitors, visitors) } : s));
+      }
+      loadStats();
+    };
     window.addEventListener('alhodoor:visit-counted', onCounted);
+    // إعادة جلب بعد ثواني عشان لو الزيارة اتعدّت بعد أول جلب للإحصائيات
+    const retry = setTimeout(loadStats, 3000);
     const timer = setInterval(loadStats, 60000);
     fetchBlogPosts(3).then((p) => alive && setPosts(p)).catch(() => {});
     return () => {
       alive = false;
       window.removeEventListener('alhodoor:visit-counted', onCounted);
+      clearTimeout(retry);
       clearInterval(timer);
     };
   }, []);
 
   const statCards = [
     { icon: Users, label: 'مستخدمو المنصة', value: stats ? fmt(stats.users) : '—' },
-    { icon: Eye, label: 'زوار المنصة', value: stats ? fmt(stats.visitors) : '—' },
+    { icon: Eye, label: 'زيارات المنصة', value: stats ? fmt(stats.visitors) : '—' },
     {
       icon: Star,
       label: 'متوسط التقييم',
