@@ -11,28 +11,50 @@ import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 import VisitTracker from '@/components/layout/VisitTracker';
 import { ImageLightbox } from '@/components/ui/image-lightbox';
 import Script from 'next/script';
+import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS, OG_IMAGE } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'الحضور',
-  description: 'تطبيق لإدارة الطلاب والمدفوعات بكفاءة تامة أوفلاين وأونلاين - منصة المعلم المتكاملة',
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: '%s | الحضور' },
+  description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
+  applicationName: SITE_NAME,
+  authors: [{ name: 'CybeNode', url: SITE_URL }],
+  creator: 'CybeNode',
+  publisher: 'CybeNode',
+  category: 'education',
   manifest: '/manifest.json',
-  robots: 'index, follow',
+  alternates: { canonical: '/', languages: { 'ar-EG': '/' } },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 },
+  },
   icons: {
     icon: [
       { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: 'any' },
-      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '16x16' },
-      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '32x32' },
-      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '192x192' },
-      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: '512x512' },
+      { url: '/api/icon/192', type: 'image/png', sizes: '192x192' },
+      { url: '/api/icon/512', type: 'image/png', sizes: '512x512' },
     ],
     shortcut: [{ url: '/favicon.svg?v=4', type: 'image/svg+xml' }],
     apple: [{ url: '/api/icon/180', type: 'image/png', sizes: '180x180' }],
   },
   openGraph: {
-    title: 'الحضور',
-    description: 'منصة المعلم المتكاملة لإدارة الطلاب والحضور والمدفوعات',
-    images: [{ url: '/logo.svg' }],
+    type: 'website',
+    locale: 'ar_EG',
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: '/',
+    images: [OG_IMAGE],
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE.url],
+  },
+  other: { 'og:image:alt': 'شعار منصة الحضور' },
 };
 
 // بدون maximumScale حتى يقدر المستخدم يكبّر الصفحة (إمكانية وصول).
@@ -67,6 +89,40 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="الحضور" />
         <meta name="yandex-verification" content="0faaccb6c44771f0" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@graph': [
+                {
+                  '@type': 'WebSite',
+                  '@id': 'https://www.alhodoor.site/#website',
+                  url: 'https://www.alhodoor.site/',
+                  name: 'الحضور',
+                  alternateName: 'منصة الحضور',
+                  description: SITE_DESCRIPTION,
+                  inLanguage: 'ar-EG',
+                },
+                {
+                  '@type': 'Organization',
+                  '@id': 'https://www.alhodoor.site/#organization',
+                  name: 'الحضور',
+                  url: 'https://www.alhodoor.site/',
+                  logo: 'https://www.alhodoor.site/api/icon/512',
+                },
+                {
+                  '@type': 'SoftwareApplication',
+                  name: 'الحضور — منصة المعلم',
+                  operatingSystem: 'Web, Android, iOS',
+                  applicationCategory: 'EducationalApplication',
+                  description: SITE_DESCRIPTION,
+                  offers: { '@type': 'Offer', price: '0', priceCurrency: 'EGP' },
+                },
+              ],
+            }),
+          }}
+        />
         {/* ملحوظة: لا تضع OAuth Client ID في google-site-verification؛
             قيمة التحقق تأتي من Search Console فقط، وبدونها تُحذف العلامة. */}
       </head>
