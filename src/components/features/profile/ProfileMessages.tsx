@@ -17,6 +17,7 @@ import {
   User,
 } from 'lucide-react';
 import { ProfileMessage } from '@/lib/public-profile';
+import { BanterLoader } from '@/components/ui/banter-loader';
 
 type Filter = 'all' | 'pending' | 'replied';
 
@@ -94,7 +95,7 @@ export default function ProfileMessages() {
   if (isUserLoading || loading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-9 w-9 animate-spin text-primary" />
+        <BanterLoader label="جاري تحميل الرسائل..." />
       </div>
     );
   }

@@ -15,6 +15,7 @@ import {
   MessageSquareText,
   User,
 } from 'lucide-react';
+import { BanterLoader } from '@/components/ui/banter-loader';
 import {
   PROFILE_TEMPLATES,
   ProfileTemplate,
@@ -78,7 +79,7 @@ export default function ProfileEditor() {
   if (isUserLoading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-9 w-9 animate-spin text-primary" />
+        <BanterLoader label="جاري تحميل البروفايل..." />
       </div>
     );
   }

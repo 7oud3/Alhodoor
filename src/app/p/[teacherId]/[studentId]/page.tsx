@@ -30,6 +30,7 @@ import { useAppConfig } from '@/hooks/use-app-config';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
+import { BanterLoader } from '@/components/ui/banter-loader';
 import {
   createFeesPayment,
   normalizeEgyptianMobile,
@@ -229,8 +230,7 @@ export default function ParentPortalPage() {
   if (loading) {
     return (
       <div className="flex flex-col justify-center items-center h-screen gap-6 bg-muted/50">
-        <Loader2 className="h-16 w-16 animate-spin text-primary" />
-        <p className="font-black text-muted-foreground animate-pulse text-lg">جاري جلب تقرير الطالب...</p>
+        <BanterLoader label="جاري جلب تقرير الطالب..." />
       </div>
     );
   }
