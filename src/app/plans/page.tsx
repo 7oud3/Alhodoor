@@ -71,6 +71,8 @@ interface UserProfile {
   subscriptionStatus?: string;
   hasAssistantPackage?: boolean;
   assistantExpiresAt?: unknown;
+  shortLinksPlan?: string;
+  shortLinksStatus?: string;
   shortLinksExpiresAt?: unknown;
   walletBalance?: number;
   /** حقول قديمة محتملة قبل توحيد أسماء الاشتراك. */
@@ -126,6 +128,16 @@ function formatDate(date: Date): string {
     month: 'long',
     day: 'numeric',
   });
+}
+
+function remainingLabel(expiresAt: Date): { days: number; label: string } {
+  const days = Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 86_400_000));
+  const months = Math.floor(days / 30);
+  const rest = days % 30;
+  const label = months > 0
+    ? `${months} ${months === 1 ? 'شهر' : 'أشهر'}${rest ? ` و${rest} ${rest === 1 ? 'يوم' : 'أيام'}` : ''} (${days} يوماً)`
+    : `${days} ${days === 1 ? 'يوم' : 'أيام'}`;
+  return { days, label };
 }
 
 function ComparisonCell({ value }: { value: boolean | string }) {
@@ -636,10 +648,22 @@ export default function PlansPage() {
                 اختصار روابط أولياء الأمور تلقائياً، مع معاينة احترافية يظهر فيها اسم الطالب وصورتك عند مشاركة الرابط.
               </p>
             </div>
+            {(() => {
+              const exp = toDate(userProfile?.shortLinksExpiresAt);
+              const active = Boolean(exp && exp.getTime() > Date.now() && userProfile?.shortLinksStatus !== 'inactive');
+              if (!active || !exp) return null;
+              const planName = ADDON_CATALOG.find((a) => a.id === userProfile?.shortLinksPlan)?.name || 'اختصار الروابط';
+              return (
+                <div className="rounded-3xl border-2 border-emerald-500/40 bg-emerald-500/5 p-5 font-bold leading-relaxed">
+                  <p className="flex items-center gap-2 text-lg font-black"><CheckCircle2 className="h-6 w-6 text-emerald-600" /> أنت مشترك في باقة {planName}</p>
+                  <p className="mt-1 text-muted-foreground">الباقي على انتهاء الباقة: <span className="font-black text-emerald-600">{remainingLabel(exp).label}</span> — تنتهي في {formatDate(exp)}، وروابط أولياء الأمور بتتختصر تلقائياً عند نسخها.</p>
+                </div>
+              );
+            })()}
             <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
               {ADDON_CATALOG.map((addon) => {
                 const addonExpiry = toDate(userProfile?.shortLinksExpiresAt);
-                const addonActive = Boolean(addonExpiry && addonExpiry.getTime() > Date.now());
+                const addonActive = Boolean(addonExpiry && addonExpiry.getTime() > Date.now() && userProfile?.shortLinksStatus !== 'inactive' && (!userProfile?.shortLinksPlan || userProfile.shortLinksPlan === addon.id));
                 return (
                   <Card key={addon.id} className="relative flex flex-col overflow-hidden rounded-[2rem] border-2 border-primary/30 bg-gradient-to-b from-primary/5 to-card shadow-xl sm:rounded-[2.5rem]">
                     {addon.id === 'links_yearly' && (
@@ -657,7 +681,7 @@ export default function PlansPage() {
                       </div>
                       {addonActive && addonExpiry && (
                         <Badge className="mt-3 w-fit rounded-lg bg-emerald-500 font-black text-white">
-                          مفعّلة حتى {formatDate(addonExpiry)}
+                          باقتك الحالية — باقي {remainingLabel(addonExpiry).label} حتى {formatDate(addonExpiry)}
                         </Badge>
                       )}
                     </CardHeader>
