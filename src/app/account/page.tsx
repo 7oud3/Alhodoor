@@ -21,7 +21,7 @@ export default function AccountPage() {
         <PageHeader>
           <PageHeaderTitle>إدارة الحساب</PageHeaderTitle>
           <PageHeaderDescription>
-            قم بتحديث معلومات ملفك الشخصي وكلمة المرور.
+            قم بتحديث معلومات ملفك الشخصي وربط حساب جوجل والبريد.
           </PageHeaderDescription>
         </PageHeader>
         <Button 

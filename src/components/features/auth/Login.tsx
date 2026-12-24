@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -22,53 +22,101 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/firebase";
+import { useAuth, useFirestore } from "@/firebase";
 import { useAppConfig } from "@/hooks/use-app-config";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
-import { LogIn, Loader2, Eye, EyeOff, ShieldCheck, Mail, ArrowRight, QrCode, BarChart3, Wallet, Sparkles, Lock } from "lucide-react";
+import { Loader2, ShieldCheck, Mail, ArrowRight, QrCode, BarChart3, Wallet, Sparkles, Lock, MailCheck, Link2 } from "lucide-react";
 import { ModeToggle } from "@/components/layout/ModeToggle";
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { signInWithPopup, GoogleAuthProvider } from "firebase/auth";
+import { completeEmailSignInLink, emailLinkErrorMessage, isEmailSignInLink, sendEmailSignInLink, storedEmailLinkEmail } from "@/lib/email-link-auth";
 import { notifyPlatformEvent } from '@/lib/telegram-events';
 
 const formSchema = z.object({
   email: z.string().email("الرجاء إدخال بريد إلكتروني صالح."),
-  password: z.string().min(6, "يجب أن تكون كلمة المرور 6 أحرف على الأقل."),
 });
 
 export default function Login() {
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { config } = useAppConfig();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [linkSentTo, setLinkSentTo] = useState("");
+  const [isCompletingLink, setIsCompletingLink] = useState(false);
+  const [needsEmailForLink, setNeedsEmailForLink] = useState(false);
+  const completingRef = useRef(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       email: "",
-      password: "",
     },
   });
 
+  const completeLink = async (email: string) => {
+    if (completingRef.current) return;
+    completingRef.current = true;
+    setIsCompletingLink(true);
+    try {
+      const { createdProfile, linkedEmail } = await completeEmailSignInLink(
+        auth,
+        firestore,
+        email,
+        window.location.href,
+      );
+      notifyPlatformEvent(createdProfile ? 'signup' : 'login');
+      toast({
+        title: linkedEmail ? "تم ربط البريد بحسابك" : createdProfile ? "تم إنشاء الحساب بنجاح" : "تم تسجيل الدخول بنجاح",
+        description: `مرحباً بك في نظام ${config.appName}.`,
+      });
+      router.replace('/dashboard');
+    } catch (error: any) {
+      completingRef.current = false;
+      setIsCompletingLink(false);
+      toast({
+        variant: "destructive",
+        title: "تعذّر إكمال الدخول من الرابط",
+        description: emailLinkErrorMessage(error, "اطلب رابط دخول جديد وحاول تاني."),
+      });
+    }
+  };
+
+  // لما المستخدم يضغط رابط البريد ويرجع هنا، الدخول بيكمل تلقائياً.
+  useEffect(() => {
+    if (!isEmailSignInLink(auth, window.location.href)) return;
+    const savedEmail = storedEmailLinkEmail();
+    if (savedEmail) {
+      form.setValue("email", savedEmail);
+      void completeLink(savedEmail);
+    } else {
+      // فتح الرابط من جهاز تاني: لازم يكتب نفس البريد للتأكيد.
+      setNeedsEmailForLink(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth]);
+
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
+    if (needsEmailForLink) {
+      await completeLink(values.email);
+      return;
+    }
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
-      notifyPlatformEvent('login');
+      await sendEmailSignInLink(auth, values.email);
+      setLinkSentTo(values.email.trim().toLowerCase());
       toast({
-        title: "تم تسجيل الدخول بنجاح",
-        description: `مرحباً بك مجدداً في نظام ${config.appName}.`,
+        title: "اتبعت رابط الدخول لبريدك",
+        description: "افتح البريد واضغط الرابط، وهتدخل على طول من غير كلمة مرور.",
       });
-      router.push('/dashboard');
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "فشل تسجيل الدخول",
-        description: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+        title: "تعذّر إرسال رابط الدخول",
+        description: emailLinkErrorMessage(error, "اتأكد من البريد وحاول تاني."),
       });
     } finally {
       setIsLoading(false);
@@ -162,13 +210,23 @@ export default function Login() {
             <div className="h-1.5 bg-gradient-to-l from-sky-400 via-blue-600 to-indigo-600" />
             <CardHeader className="text-center space-y-2 pt-8">
               <CardTitle className="text-3xl font-black tracking-tight">دخول المعلمين</CardTitle>
-              <CardDescription className="font-bold">أهلاً بعودتك إلى {config.appName}</CardDescription>
+              <CardDescription className="font-bold">اكتب بريدك بس، وهنبعتلك رابط دخول من غير كلمة مرور</CardDescription>
             </CardHeader>
             <CardContent className="px-6 sm:px-8 pb-8">
               <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1" role="tablist" aria-label="التنقل بين الدخول وإنشاء الحساب">
                 <Button type="button" aria-current="page" className="h-12 rounded-xl font-black shadow-sm">تسجيل الدخول</Button>
                 <Button asChild variant="ghost" className="h-12 rounded-xl font-black text-muted-foreground hover:bg-background hover:text-foreground"><Link href="/signup">إنشاء حساب</Link></Button>
               </div>
+              {needsEmailForLink && (
+                <div className="mb-5 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm font-bold leading-relaxed text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-100">
+                  وصلت من رابط البريد. اكتب نفس البريد اللي وصلك عليه الرابط عشان نكمّل الدخول بأمان.
+                </div>
+              )}
+              {linkSentTo && !needsEmailForLink && (
+                <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+                  اتبعت رابط الدخول إلى <span dir="ltr" className="font-black">{linkSentTo}</span>. افتح بريدك واضغط الرابط، وهتدخل من غير كلمة مرور. لو مش ظاهر، بص في الرسائل غير المرغوبة.
+                </div>
+              )}
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
                   <FormField control={form.control} name="email" render={({ field }) => (
@@ -183,27 +241,9 @@ export default function Login() {
                       <FormMessage className="text-xs font-bold" />
                     </FormItem>
                   )} />
-                  <FormField control={form.control} name="password" render={({ field }) => (
-                    <FormItem>
-                      <div className="flex justify-between items-center">
-                        <FormLabel className="font-black text-xs">كلمة المرور</FormLabel>
-                        <Button asChild variant="ghost" size="sm" className="h-8 rounded-full px-3 text-xs font-black text-primary hover:bg-primary/10"><Link href="/forgot-password">نسيت الكلمة؟</Link></Button>
-                      </div>
-                      <FormControl>
-                        <div className="relative">
-                          <Lock className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                          <Input type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="••••••••" className="pr-11 pl-12 rounded-2xl h-14 bg-muted/50 focus:bg-background transition-colors" {...field} />
-                          <button type="button" aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} onClick={() => setShowPassword(!showPassword)} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
-                            {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                          </button>
-                        </div>
-                      </FormControl>
-                      <FormMessage className="text-xs font-bold" />
-                    </FormItem>
-                  )} />
-                  <Button type="submit" disabled={isLoading} className="w-full h-14 rounded-2xl font-black gap-2 text-base bg-gradient-to-l from-blue-700 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98]">
-                    {isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : <LogIn className="h-5 w-5" />}
-                    دخول للمنصة
+                  <Button type="submit" disabled={isLoading || isCompletingLink} className="w-full h-14 rounded-2xl font-black gap-2 text-base bg-gradient-to-l from-blue-700 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98]">
+                    {isLoading || isCompletingLink ? <Loader2 className="h-5 w-5 animate-spin" /> : needsEmailForLink ? <Link2 className="h-5 w-5" /> : <MailCheck className="h-5 w-5" />}
+                    {isCompletingLink ? "جاري إكمال الدخول…" : needsEmailForLink ? "تأكيد البريد وإكمال الدخول" : "ابعت رابط الدخول لبريدي"}
                   </Button>
                 </form>
               </Form>

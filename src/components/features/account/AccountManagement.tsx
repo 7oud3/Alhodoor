@@ -25,7 +25,6 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Loader2, 
-  KeyRound, 
   Save, 
   Copy, 
   User as UserIcon, 
@@ -41,20 +40,16 @@ import {
   Mail,
   Link as LinkIcon,
   Unlink,
-  Lock,
   Phone
 } from 'lucide-react';
-import { 
-  updateProfile, 
-  sendPasswordResetEmail,
-  updatePassword,
-  reauthenticateWithCredential,
-  signOut, 
-  linkWithCredential, 
-  EmailAuthProvider, 
-  GoogleAuthProvider, 
-  linkWithPopup 
+import {
+  updateProfile,
+  signOut,
+  GoogleAuthProvider,
+  linkWithPopup,
+  unlink,
 } from 'firebase/auth';
+import { emailLinkErrorMessage, sendEmailLinkForAccountLinking } from '@/lib/email-link-auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useState, useRef, useEffect } from 'react';
 import { doc, setDoc, serverTimestamp, collection, getDocs, updateDoc } from 'firebase/firestore';
@@ -106,18 +101,14 @@ export default function AccountManagement() {
   const { toast } = useToast();
   
   const [isSaving, setIsSaving] = useState(false);
-  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [isSendingEmailLink, setIsSendingEmailLink] = useState(false);
+  const [emailLinkSent, setEmailLinkSent] = useState(false);
+  const [providersVersion, setProvidersVersion] = useState(0);
   const [isRequestingDeletion, setIsRequestingDeletion] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isLinking, setIsLinking] = useState<string | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>(DELETION_REASONS[0]);
   const [copied, setCopied] = useState(false);
-  const [showLinkPasswordDialog, setShowLinkPasswordDialog] = useState(false);
-  const [linkPassword, setLinkPassword] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [customReason, setCustomReason] = useState('');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -214,20 +205,79 @@ export default function AccountManagement() {
   };
 
 
-  const handleChangePassword = async () => {
-    if (!user?.email) return;
-    if (newPassword.length < 6) { toast({ variant: 'destructive', title: 'كلمة المرور الجديدة 6 أحرف على الأقل' }); return; }
-    if (newPassword !== confirmPassword) { toast({ variant: 'destructive', title: 'كلمتا المرور غير متطابقتين' }); return; }
-    setIsChangingPassword(true);
+  const providerIds = (user?.providerData || []).map((provider) => provider.providerId);
+  const googleProvider = (user?.providerData || []).find((provider) => provider.providerId === 'google.com');
+  const emailProvider = (user?.providerData || []).find((provider) => provider.providerId === 'password');
+  const hasGoogle = providerIds.includes('google.com');
+  const hasEmail = providerIds.includes('password');
+  void providersVersion;
+
+  const handleLinkGoogle = async () => {
+    if (!user) return;
+    setIsLinking('google');
     try {
-      const cred = EmailAuthProvider.credential(user.email, currentPassword);
-      await reauthenticateWithCredential(user, cred);
-      await updatePassword(user, newPassword);
-      setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
-      toast({ title: 'تم تغيير كلمة المرور بنجاح' });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'تعذّر تغيير كلمة المرور', description: 'اتأكد من كلمة المرور الحالية وحاول تاني.' });
-    } finally { setIsChangingPassword(false); }
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await linkWithPopup(user, provider);
+      await reloadUser();
+      setProvidersVersion((value) => value + 1);
+      notifyPlatformEvent('google_account_linked');
+      toast({ title: 'تم ربط حساب جوجل بحسابك', description: 'تقدر تدخل بعد كده بجوجل أو برابط البريد.' });
+    } catch (error: any) {
+      const code = error?.code || '';
+      toast({
+        variant: 'destructive',
+        title: 'تعذّر ربط حساب جوجل',
+        description:
+          code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use'
+            ? 'حساب جوجل ده مربوط بحساب تاني في المنصة.'
+            : code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
+              ? 'اتقفلت نافذة جوجل قبل إكمال الربط.'
+              : 'حاول تاني، واتأكد إن حساب جوجل هو نفس بريد حسابك لو أمكن.',
+      });
+    } finally {
+      setIsLinking(null);
+    }
+  };
+
+  const handleUnlinkGoogle = async () => {
+    if (!user) return;
+    if (!hasEmail) {
+      toast({ variant: 'destructive', title: 'اربط البريد الأول', description: 'لازم يكون عندك طريقة دخول تانية قبل فك ربط جوجل.' });
+      return;
+    }
+    setIsLinking('google-unlink');
+    try {
+      await unlink(user, 'google.com');
+      await reloadUser();
+      setProvidersVersion((value) => value + 1);
+      toast({ title: 'تم فك ربط حساب جوجل' });
+    } catch {
+      toast({ variant: 'destructive', title: 'تعذّر فك ربط حساب جوجل' });
+    } finally {
+      setIsLinking(null);
+    }
+  };
+
+  const handleLinkEmail = async () => {
+    if (!user?.email) return;
+    setIsSendingEmailLink(true);
+    try {
+      await sendEmailLinkForAccountLinking(auth, user.email);
+      setEmailLinkSent(true);
+      toast({
+        title: 'اتبعت رابط ربط البريد',
+        description: 'افتح بريدك واضغط الرابط وانت مسجل دخولك بجوجل، وهيتربط البريد بنفس الحساب.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'تعذّر إرسال رابط ربط البريد',
+        description: emailLinkErrorMessage(error, 'حاول تاني بعد شوية.'),
+      });
+    } finally {
+      setIsSendingEmailLink(false);
+    }
   };
 
   const handleRequestDeletion = async () => {
@@ -410,21 +460,66 @@ export default function AccountManagement() {
         <Card className="border-0 shadow-xl rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900">
           <CardHeader className="bg-primary/5 border-b border-primary/10">
             <CardTitle className="text-xl flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-primary" />
-              تغيير كلمة المرور
+              <LinkIcon className="h-5 w-5 text-primary" />
+              ربط حساب جوجل والبريد
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
-            <Input type="password" placeholder="كلمة المرور الحالية" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
-            <Input type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
-            <Input type="password" placeholder="تأكيد كلمة المرور الجديدة" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="h-12 rounded-xl bg-muted/50 border-0" />
-            <Button onClick={handleChangePassword} disabled={isChangingPassword || !currentPassword || !newPassword} className="w-full h-12 rounded-xl font-black gap-2">
-              {isChangingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-              تغيير كلمة المرور
-            </Button>
-            <Button variant="ghost" disabled={isSendingEmail} onClick={async () => { if (!user?.email) return; setIsSendingEmail(true); try { await sendPasswordResetEmail(auth, user.email); toast({ title: 'اتبعت رابط إعادة التعيين لبريدك' }); } finally { setIsSendingEmail(false); } }} className="w-full h-11 rounded-xl font-bold">
-              نسيت كلمة المرور؟ ابعت رابط إعادة تعيين
-            </Button>
+            <p className="text-sm font-bold leading-relaxed text-muted-foreground">
+              الدخول بقى بالبريد بس من غير كلمة مرور. اربط حساب جوجل عشان تدخل بيه كمان، أو اربط بريدك لو داخل بجوجل.
+            </p>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm dark:bg-slate-800">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z"/></svg>
+                </span>
+                <div className="min-w-0">
+                  <p className="font-black">حساب جوجل</p>
+                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{googleProvider?.email || 'مش مربوط لسه'}</p>
+                </div>
+              </div>
+              {hasGoogle ? (
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge className="rounded-full bg-emerald-600 font-black hover:bg-emerald-600"><CheckCircle2 className="ms-1 h-3.5 w-3.5" /> مربوط</Badge>
+                  <Button type="button" variant="ghost" size="sm" onClick={handleUnlinkGoogle} disabled={isLinking !== null} className="rounded-full font-black text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40">
+                    {isLinking === 'google-unlink' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
+                    فك الربط
+                  </Button>
+                </div>
+              ) : (
+                <Button type="button" onClick={handleLinkGoogle} disabled={isLinking !== null} className="h-11 shrink-0 rounded-xl font-black gap-2">
+                  {isLinking === 'google' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />}
+                  ربط حساب جوجل
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <Mail className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-black">الدخول برابط البريد</p>
+                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{emailProvider?.email || user?.email || 'مش مربوط لسه'}</p>
+                </div>
+              </div>
+              {hasEmail ? (
+                <Badge className="shrink-0 rounded-full bg-emerald-600 font-black hover:bg-emerald-600"><CheckCircle2 className="ms-1 h-3.5 w-3.5" /> مربوط</Badge>
+              ) : (
+                <Button type="button" variant="outline" onClick={handleLinkEmail} disabled={isSendingEmailLink || !user?.email} className="h-11 shrink-0 rounded-xl font-black gap-2">
+                  {isSendingEmailLink ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                  ربط البريد
+                </Button>
+              )}
+            </div>
+
+            {emailLinkSent && !hasEmail && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+                اتبعت رابط الربط لبريدك. افتحه واضغط الرابط وانت لسه مسجل دخولك، وهيتربط البريد بنفس حساب جوجل.
+              </div>
+            )}
           </CardContent>
         </Card>
 
