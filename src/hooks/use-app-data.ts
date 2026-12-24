@@ -169,12 +169,15 @@ export function useAllUsers() {
   // عشان ما نعملش صفحة بروفايل فاضية للي لسه ما فعّلهاش.
   const syncVerifiedBadge = async (userId: string, verified: boolean) => {
     if (!database || !isAdminEmail(user?.email)) return;
+    // البروفايل الأول عشان العلامة تظهر حتى لو قواعد verifiedUsers لسه ما اتنشرتش
     try {
-      await rtdbUpdate(ref(database, `verifiedUsers/${userId}`), { isVerified: verified });
       const snap = await get(ref(database, `publicProfiles/${userId}`));
       if (snap.exists() && !!snap.val()?.isVerified !== verified) {
         await rtdbUpdate(ref(database, `publicProfiles/${userId}`), { isVerified: verified });
       }
+    } catch {}
+    try {
+      await rtdbUpdate(ref(database, `verifiedUsers/${userId}`), { isVerified: verified });
     } catch {}
   };
 
