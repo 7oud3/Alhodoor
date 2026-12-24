@@ -35,7 +35,8 @@ export async function verifyFirebaseIdToken(idToken: unknown): Promise<any | nul
       claims.iss !== `https://securetoken.google.com/${FIREBASE_PROJECT_ID}` ||
       !claims.sub ||
       typeof claims.exp !== 'number' || claims.exp <= now ||
-      typeof claims.iat !== 'number' || claims.iat > now + 300
+      typeof claims.iat !== 'number' || claims.iat > now + 300 ||
+      typeof claims.auth_time !== 'number' || claims.auth_time > now + 300
     ) return null;
     const cert = (await googleCerts())[header.kid];
     if (!cert) return null;
