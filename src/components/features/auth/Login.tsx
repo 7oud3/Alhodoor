@@ -48,7 +48,16 @@ export default function Login() {
   const [linkSentTo, setLinkSentTo] = useState("");
   const [isCompletingLink, setIsCompletingLink] = useState(false);
   const [needsEmailForLink, setNeedsEmailForLink] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const completingRef = useRef(false);
+  const linkHrefRef = useRef("");
+
+  // عدّاد تهدئة بعد إرسال رابط الدخول (حماية من الإزعاج وإعادة الإرسال).
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [cooldown > 0]);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -66,7 +75,7 @@ export default function Login() {
         auth,
         firestore,
         email,
-        window.location.href,
+        linkHrefRef.current || window.location.href,
       );
       notifyPlatformEvent(createdProfile ? 'signup' : 'login');
       toast({
@@ -88,6 +97,10 @@ export default function Login() {
   // لما المستخدم يضغط رابط البريد ويرجع هنا، الدخول بيكمل تلقائياً.
   useEffect(() => {
     if (!isEmailSignInLink(auth, window.location.href)) return;
+    // نمسك الرابط وبعدين نمسح كود الدخول من شريط العنوان والتاريخ،
+    // عشان ما يتسربش في لقطة شاشة أو مشاركة أو Referer.
+    linkHrefRef.current = window.location.href;
+    window.history.replaceState(null, "", "/login");
     const savedEmail = storedEmailLinkEmail();
     if (savedEmail) {
       form.setValue("email", savedEmail);
@@ -107,6 +120,7 @@ export default function Login() {
     setIsLoading(true);
     try {
       await sendEmailSignInLink(auth, values.email);
+      setCooldown(60);
       setLinkSentTo(values.email.trim().toLowerCase());
       toast({
         title: "اتبعت رابط الدخول لبريدك",
@@ -126,6 +140,8 @@ export default function Login() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     const provider = new GoogleAuthProvider();
+    // اختيار الحساب كل مرة: حماية على الأجهزة المشتركة من الدخول بحساب غيرك.
+    provider.setCustomParameters({ prompt: "select_account" });
 
     try {
       await signInWithPopup(auth, provider);
@@ -241,9 +257,9 @@ export default function Login() {
                       <FormMessage className="text-xs font-bold" />
                     </FormItem>
                   )} />
-                  <Button type="submit" disabled={isLoading || isCompletingLink} className="w-full h-14 rounded-2xl font-black gap-2 text-base bg-gradient-to-l from-blue-700 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98]">
+                  <Button type="submit" disabled={isLoading || isCompletingLink || (cooldown > 0 && !needsEmailForLink)} className="w-full h-14 rounded-2xl font-black gap-2 text-base bg-gradient-to-l from-blue-700 to-indigo-600 hover:from-blue-600 hover:to-indigo-500 shadow-lg shadow-blue-600/25 transition-all active:scale-[0.98]">
                     {isLoading || isCompletingLink ? <Loader2 className="h-5 w-5 animate-spin" /> : needsEmailForLink ? <Link2 className="h-5 w-5" /> : <MailCheck className="h-5 w-5" />}
-                    {isCompletingLink ? "جاري إكمال الدخول…" : needsEmailForLink ? "تأكيد البريد وإكمال الدخول" : "ابعت رابط الدخول لبريدي"}
+                    {isCompletingLink ? "جاري إكمال الدخول…" : needsEmailForLink ? "تأكيد البريد وإكمال الدخول" : cooldown > 0 ? `استنى ${cooldown} ثانية قبل طلب رابط جديد` : "ابعت رابط الدخول لبريدي"}
                   </Button>
                 </form>
               </Form>

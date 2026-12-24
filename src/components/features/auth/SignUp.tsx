@@ -41,11 +41,11 @@ import { notifyPlatformEvent } from '@/lib/telegram-events';
 import { ShieldCheck, QrCode, BarChart3, Sparkles, Lock } from "lucide-react";
 
 const formSchema = z.object({
-  displayName: z.string().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل."),
-  email: z.string().email("الرجاء إدخال بريد إلكتروني صالح."),
-  photoURL: z.string().url("يجب رفع صورة شخصية لإكمال التسجيل.").min(1, "الصورة الشخصية مطلوبة."),
+  displayName: z.string().trim().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل.").max(80, "الاسم طويل جداً."),
+  email: z.string().trim().toLowerCase().max(254, "البريد طويل جداً.").email("الرجاء إدخال بريد إلكتروني صالح."),
+  photoURL: z.string().url("يجب رفع صورة شخصية لإكمال التسجيل.").min(1, "الصورة الشخصية مطلوبة.").refine((value) => value.startsWith("https://"), "الصورة لازم تكون من رفع المنصة."),
   countryCode: z.string().min(1, "مطلوب"),
-  phone: z.string().min(8, "رقم الهاتف إلزامي وغير صحيح."),
+  phone: z.string().regex(/^[\d\s]{8,15}$/, "رقم الهاتف إلزامي وغير صحيح."),
   paymentTiming: z.enum(['start', 'mid', 'end'], { required_error: "يرجى اختيار توقيت الدفع" }),
 });
 
@@ -58,6 +58,14 @@ export default function SignUp() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [linkSentTo, setLinkSentTo] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+
+  // عدّاد تهدئة بعد إرسال رابط التسجيل (حماية من الإزعاج وإعادة الإرسال).
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [cooldown > 0]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadedPhotoRef = useRef("");
   const signupDoneRef = useRef(false);
@@ -115,6 +123,7 @@ export default function SignUp() {
         paymentTiming: values.paymentTiming,
       });
       signupDoneRef.current = true;
+      setCooldown(60);
       setLinkSentTo(values.email.trim().toLowerCase());
       notifyPlatformEvent('signup_link_sent', `الاسم: ${values.displayName}`);
       toast({
@@ -135,6 +144,7 @@ export default function SignUp() {
   const handleGoogleSignUp = async () => {
     setIsGoogleLoading(true);
     const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
 
     try {
       await signInWithPopup(auth, provider);
@@ -379,9 +389,9 @@ export default function SignUp() {
                 )}
               />
 
-              <Button type="submit" className="w-full h-16 rounded-[1.5rem] font-black gap-3 text-lg shadow-2xl shadow-primary/20 bg-primary hover:bg-indigo-600 transition-all active:scale-[0.98] mt-4" disabled={isLoading}>
+              <Button type="submit" className="w-full h-16 rounded-[1.5rem] font-black gap-3 text-lg shadow-2xl shadow-primary/20 bg-primary hover:bg-indigo-600 transition-all active:scale-[0.98] mt-4" disabled={isLoading || cooldown > 0}>
                 {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : <MailCheck className="h-6 w-6" />}
-                ابعت رابط إكمال التسجيل لبريدي
+                {cooldown > 0 ? `استنى ${cooldown} ثانية قبل طلب رابط جديد` : "ابعت رابط إكمال التسجيل لبريدي"}
               </Button>
             </form>
           </Form>

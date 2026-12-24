@@ -15,9 +15,15 @@ export const ADMIN_EMAILS = [
 
 export const ADMIN_EMAIL = SUPER_ADMIN_EMAIL;
 
-export function isSuperAdminEmail(email?: string | null) {
+// صلاحية الأدمن بالإيميل تشترط بريداً مؤكداً (emailVerified) لما تكون
+// حالة التأكيد معروفة: حساب اتعمل بكلمة مرور ببريد إدارة من غير ما
+// يثبت ملكيته ما ياخدش صلاحية. الدخول برابط البريد أو جوجل بيأكد البريد.
+// من غير تمرير الحالة (عرض/عدّ بس) بيتحقق من الإيميل فقط.
+export function isSuperAdminEmail(email?: string | null, emailVerified?: boolean) {
+  if (emailVerified === false) return false;
   return !!email && email.toLowerCase() === SUPER_ADMIN_EMAIL;
 }
-export function isAdminEmail(email?: string | null) {
+export function isAdminEmail(email?: string | null, emailVerified?: boolean) {
+  if (emailVerified === false) return false;
   return !!email && ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email.toLowerCase());
 }

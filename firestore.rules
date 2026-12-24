@@ -4,9 +4,16 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // الأدمن الرئيسي المسؤول: محدش يقدر يزيله أو ينزّل صلاحيته أو يحظره.
-    function isSuperAdmin() {
+    // صلاحية الأدمن بالإيميل تشترط بريداً مؤكداً: حساب اتعمل بكلمة مرور
+    // ببريد إدارة من غير إثبات ملكيته ما ياخدش صلاحية. الدخول برابط
+    // البريد أو بجوجل بيأكد البريد تلقائياً.
+    function hasVerifiedEmail(email) {
       return request.auth != null &&
-        request.auth.token.email == 'info@cybenode.site';
+        request.auth.token.email == email &&
+        request.auth.token.email_verified == true;
+    }
+    function isSuperAdmin() {
+      return hasVerifiedEmail('info@cybenode.site');
     }
     function isSuperAdminDoc(data) {
       return data.get('email', '') == 'info@cybenode.site';
@@ -16,8 +23,8 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null && (
         isSuperAdmin() ||
-        request.auth.token.email == 'cybenode.site@gmail.com' ||
-        request.auth.token.email == 'support.cybenode.site@gmail.com' ||
+        hasVerifiedEmail('cybenode.site@gmail.com') ||
+        hasVerifiedEmail('support.cybenode.site@gmail.com') ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/users/$(request.auth.uid))
            .data.get('role', '') == 'admin')
@@ -65,6 +72,14 @@ service cloud.firestore {
              get(userPath).data.get('assignedTeacherId', '') == teacherId;
     }
 
+    // حساب محظور من الإدارة: القراءة لبياناته مسموحة، الكتابة ممنوعة
+    // (الحظر ما يبقاش شاشة في الواجهة بس).
+    function isBlockedUser(uid) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      return exists(userPath) &&
+        get(userPath).data.get('isBlocked', false) == true;
+    }
+
     match /users/{userId} {
       allow read: if request.auth != null && (
         request.auth.uid == userId ||
@@ -73,10 +88,25 @@ service cloud.firestore {
         (resource == null)
       );
 
-      // إنشاء المستند لأول مرة: من غير أي حقل صلاحية/اشتراك.
+      // إنشاء المستند لأول مرة: من غير أي حقل صلاحية/اشتراك، وببيانات
+      // معروفة بس، والإيميل/المعرف لازم يطابقوا حساب الدخول نفسه
+      // (منع انتحال إيميل الإدارة أو أي معلم تاني في المستند).
       allow create: if request.auth != null &&
         request.auth.uid == userId &&
-        !request.resource.data.keys().hasAny(protectedUserFields());
+        !request.resource.data.keys().hasAny(protectedUserFields()) &&
+        request.resource.data.keys().hasOnly(
+          ['uid', 'email', 'displayName', 'photoURL', 'phone',
+           'paymentTiming', 'createdAt', 'lastLogin', 'updatedAt']) &&
+        request.resource.data.get('uid', userId) == userId &&
+        (request.resource.data.get('email', null) == null ||
+         request.resource.data.email == request.auth.token.email) &&
+        request.resource.data.get('displayName', '') is string &&
+        request.resource.data.get('displayName', '').size() <= 100 &&
+        request.resource.data.get('photoURL', '') is string &&
+        request.resource.data.get('photoURL', '').size() <= 1000 &&
+        request.resource.data.get('phone', '') is string &&
+        request.resource.data.get('phone', '').size() <= 20 &&
+        request.resource.data.get('paymentTiming', 'start') in ['start', 'mid', 'end'];
 
       // تعديل البيانات العادية (اسم/صورة/هاتف/توقيت دفع...) مسموح،
       // لكن أي لمس لحقل محمي مرفوض. الأدمن يقدر يعدّل أي حاجة.
@@ -97,7 +127,13 @@ service cloud.firestore {
         request.auth != null &&
         request.auth.uid == userId &&
         !request.resource.data.diff(resource.data)
-          .affectedKeys().hasAny(protectedUserFields())
+          .affectedKeys().hasAny(protectedUserFields()) &&
+        // الإيميل في المستند ما يتغيّرش إلا لبريد حساب الدخول نفسه،
+        // والمعرف ثابت — منع انتحال هوية الإدارة أو غيرها.
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) ||
+         request.resource.data.email == request.auth.token.email) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid']) ||
+         request.resource.data.uid == userId)
       );
 
       allow delete: if !isSuperAdminDoc(resource.data) && request.auth != null && (
@@ -106,10 +142,16 @@ service cloud.firestore {
       );
 
       match /{allSub=**} {
-        allow read, write: if request.auth != null && (
+        allow read: if request.auth != null && (
           request.auth.uid == userId ||
           isAssistantOf(userId) ||
           isOwner()
+        );
+        // الكتابة ممنوعة لو صاحب الحساب محظور (الأدمن بس يقدر يكتب).
+        allow write: if request.auth != null && (
+          isOwner() ||
+          ((request.auth.uid == userId || isAssistantOf(userId)) &&
+           !isBlockedUser(userId))
         );
       }
     }
@@ -138,7 +180,22 @@ service cloud.firestore {
     }
 
     match /contactMessages/{id} {
-      allow create: if true;
+      // إنشاء عام لنموذج التواصل بس، بحقول معروفة وحدود طول وحالة
+      // pending — منع حقن مستندات ضخمة أو حالات وهمية من العميل.
+      allow create: if request.resource.data.keys().hasOnly(
+          ['name', 'email', 'phone', 'subject', 'message', 'status', 'source', 'createdAt']) &&
+        request.resource.data.get('status', 'pending') == 'pending' &&
+        request.resource.data.get('name', '') is string &&
+        request.resource.data.get('name', '').size() <= 80 &&
+        request.resource.data.get('email', '') is string &&
+        request.resource.data.get('email', '').size() <= 120 &&
+        request.resource.data.get('phone', '') is string &&
+        request.resource.data.get('phone', '').size() <= 30 &&
+        request.resource.data.get('subject', '') is string &&
+        request.resource.data.get('subject', '').size() <= 120 &&
+        request.resource.data.get('message', '') is string &&
+        request.resource.data.get('message', '').size() > 0 &&
+        request.resource.data.get('message', '').size() <= 3000;
       allow read, update, delete: if isAdmin();
     }
 
@@ -155,6 +212,7 @@ service cloud.firestore {
         (request.auth != null && resource.data.userId == request.auth.uid);
       // أي مستخدم مسجل يقدر يقيّم مرة، والتقييم يدخل «قيد الموافقة»
       allow create: if request.auth != null &&
+        !isBlockedUser(request.auth.uid) &&
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status == 'pending' &&
         request.resource.data.keys().hasOnly(
@@ -188,6 +246,7 @@ service cloud.firestore {
       // إنشاء مقيّد: مبلغ موجب معقول، حالة pending فقط، وحقول معروفة فقط،
       // حتى لا يُنشأ طلب «معتمد» أو بمبلغ وهمي من العميل.
       allow create: if request.auth != null &&
+        !isBlockedUser(request.auth.uid) &&
         request.resource.data.teacherId == request.auth.uid &&
         request.resource.data.keys().hasOnly(
           ['teacherId', 'amount', 'commissionRate', 'commission',

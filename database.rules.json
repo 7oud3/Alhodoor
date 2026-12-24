@@ -1,1 +1,81 @@
-{"rules":{"portal":{"$teacherId":{"$studentId":{".read":true,".write":"auth != null && (auth.uid === $teacherId || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')"}}},"profileMessages":{"$uid":{"$messageId":{"$other":{".validate":false},".validate":"newData.hasChildren(['name', 'message', 'createdAt'])",".write":"(!data.exists() && newData.exists()) || (auth != null && (auth.uid === $uid || auth.token.email === 'info@cybenode.site' || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com'))","createdAt":{".validate":"newData.isNumber() && (!data.exists() || newData.val() === data.val())"},"message":{".validate":"newData.isString() && newData.val().length > 0 && newData.val().length <= 1000 && (!data.exists() || newData.val() === data.val())"},"name":{".validate":"newData.isString() && newData.val().length > 0 && newData.val().length <= 80"},"repliedAt":{".validate":"newData.isNumber()"},"reply":{".validate":"newData.isString() && newData.val().length <= 1000 && auth != null && (auth.uid === $uid || auth.token.email === 'info@cybenode.site' || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')"}},".read":true}},"publicProfiles":{"$uid":{"$other":{".validate":"newData.isString() ? newData.val().length <= 1000 : newData.isNumber()"},".read":true,".write":"auth != null && (auth.uid === $uid || auth.token.email === 'info@cybenode.site' || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')","description":{".validate":"newData.isString() && newData.val().length <= 500"},"isVerified":{".validate":"newData.isBoolean() && ((auth != null && (auth.token.email === 'info@cybenode.site' || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')) || (data.exists() && newData.val() === data.val()) || (!data.exists() && newData.val() === false) || (auth != null && auth.uid === $uid && root.child('verifiedUsers').child($uid).child('isVerified').val() === newData.val()))"},"name":{".validate":"newData.isString() && newData.val().length <= 80"},"photoURL":{".validate":"newData.isString() && newData.val().length <= 1000"},"template":{".validate":"newData.isString() && newData.val().length <= 20"}}},"users":{"$userId":{".read":"auth != null && (auth.uid === $userId || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')",".write":"auth != null && (auth.uid === $userId || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')"}},"verifiedUsers":{"$uid":{".read":"auth != null && (auth.uid === $uid || auth != null && (auth.token.email === 'info@cybenode.site' || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com'))",".write":"auth != null && (auth.token.email === 'info@cybenode.site' || auth.token.email === 'cybenode.site@gmail.com' || auth.token.email === 'support.cybenode.site@gmail.com')","$other":{".validate":false},"isVerified":{".validate":"newData.isBoolean()"}}}}}
+{
+  "rules": {
+    "portal": {
+      "$teacherId": {
+        "$studentId": {
+          ".read": true,
+          ".write": "auth != null && (auth.uid === $teacherId || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))"
+        }
+      }
+    },
+    "profileMessages": {
+      "$uid": {
+        "$messageId": {
+          "$other": {
+            ".validate": false
+          },
+          ".validate": "newData.hasChildren(['name', 'message', 'createdAt'])",
+          ".write": "(!data.exists() && newData.exists()) || (auth != null && (auth.uid === $uid || (auth.token.email === 'info@cybenode.site' && auth.token.email_verified === true) || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true)))",
+          "createdAt": {
+            ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())"
+          },
+          "message": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000 && (!data.exists() || newData.val() === data.val())"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+          },
+          "repliedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "reply": {
+            ".validate": "newData.isString() && newData.val().length <= 1000 && auth != null && (auth.uid === $uid || (auth.token.email === 'info@cybenode.site' && auth.token.email_verified === true) || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))"
+          }
+        },
+        ".read": true
+      }
+    },
+    "publicProfiles": {
+      "$uid": {
+        "$other": {
+          ".validate": "newData.isString() ? newData.val().length <= 1000 : newData.isNumber()"
+        },
+        ".read": true,
+        ".write": "auth != null && (auth.uid === $uid || (auth.token.email === 'info@cybenode.site' && auth.token.email_verified === true) || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))",
+        "description": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "isVerified": {
+          ".validate": "newData.isBoolean() && ((auth != null && ((auth.token.email === 'info@cybenode.site' && auth.token.email_verified === true) || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))) || (data.exists() && newData.val() === data.val()) || (!data.exists() && newData.val() === false) || (auth != null && auth.uid === $uid && root.child('verifiedUsers').child($uid).child('isVerified').val() === newData.val()))"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "photoURL": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "template": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        }
+      }
+    },
+    "users": {
+      "$userId": {
+        ".read": "auth != null && (auth.uid === $userId || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))",
+        ".write": "auth != null && (auth.uid === $userId || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))"
+      }
+    },
+    "verifiedUsers": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth != null && ((auth.token.email === 'info@cybenode.site' && auth.token.email_verified === true) || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true)))",
+        ".write": "auth != null && ((auth.token.email === 'info@cybenode.site' && auth.token.email_verified === true) || (auth.token.email === 'cybenode.site@gmail.com' && auth.token.email_verified === true) || (auth.token.email === 'support.cybenode.site@gmail.com' && auth.token.email_verified === true))",
+        "$other": {
+          ".validate": false
+        },
+        "isVerified": {
+          ".validate": "newData.isBoolean()"
+        }
+      }
+    }
+  }
+}

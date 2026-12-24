@@ -73,14 +73,14 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         displayName: user.displayName || 'مستخدم جديد',
         photoURL: user.photoURL || '',
         lastLogin: serverTimestamp(),
-      }, { merge: true });
+      }, { merge: true }).catch(() => {});
     }
   }, [user, firestore, deletionRequest]);
 
   // بدون شاشة تحميل ابتدائية بطلب محمود: المحتوى يظهر مباشرة.
   if (isFinalizingDeletion) return null;
 
-  const isSuperAdmin = isAdminEmail(user?.email) || userProfile?.role === 'admin';
+  const isSuperAdmin = isAdminEmail(user?.email, user?.emailVerified) || userProfile?.role === 'admin';
 
   if (user && userProfile?.isBlocked && !isSuperAdmin) {
     return (

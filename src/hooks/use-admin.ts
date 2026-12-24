@@ -17,7 +17,7 @@ export function useAdmin() {
       () => { setRoleAdmin(false); setRoleLoading(false); });
     return unsub;
   }, [user, firestore]);
-  const isSuperAdmin = isSuperAdminEmail(user?.email);
-  const isAdmin = isAdminEmail(user?.email) || roleAdmin;
+  const isSuperAdmin = isSuperAdminEmail(user?.email, user?.emailVerified);
+  const isAdmin = isAdminEmail(user?.email, user?.emailVerified) || roleAdmin;
   return { user, isAdmin, isSuperAdmin, isLoading: isUserLoading || roleLoading };
 }

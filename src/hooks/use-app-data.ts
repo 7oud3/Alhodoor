@@ -168,7 +168,7 @@ export function useAllUsers() {
   // (الأدمن بس يقدر يكتبه) + تحديث publicProfiles لو الصفحة موجودة أصلاً،
   // عشان ما نعملش صفحة بروفايل فاضية للي لسه ما فعّلهاش.
   const syncVerifiedBadge = async (userId: string, verified: boolean) => {
-    if (!database || !isAdminEmail(user?.email)) return;
+    if (!database || !isAdminEmail(user?.email, user?.emailVerified)) return;
     // البروفايل الأول عشان العلامة تظهر حتى لو قواعد verifiedUsers لسه ما اتنشرتش
     try {
       const snap = await get(ref(database, `publicProfiles/${userId}`));
@@ -186,7 +186,7 @@ export function useAllUsers() {
   const verifiedSignature = (users || []).map((u: any) => `${u.id}:${u.isVerified ? 1 : 0}`).join('|');
   const syncedSignatureRef = useRef('');
   useEffect(() => {
-    if (!isAdmin || !database || !isAdminEmail(user?.email) || !users?.length) return;
+    if (!isAdmin || !database || !isAdminEmail(user?.email, user?.emailVerified) || !users?.length) return;
     if (syncedSignatureRef.current === verifiedSignature) return;
     syncedSignatureRef.current = verifiedSignature;
     (async () => {
