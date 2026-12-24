@@ -55,36 +55,26 @@ export default function LandingPage() {
 
   useEffect(() => {
     let alive = true;
-    // تسجيل زيارة حقيقية: زائر فريد كل يوم من نفس الجهاز
-    try {
-      let vid = localStorage.getItem('alhodoor-visitor-id');
-      if (!vid) {
-        vid = Math.random().toString(36).slice(2) + Date.now().toString(36);
-        localStorage.setItem('alhodoor-visitor-id', vid);
-      }
-      const today = new Date().toISOString().slice(0, 10);
-      if (localStorage.getItem('alhodoor-visit-day') !== today) {
-        fetch(`${WORKER_BASE_URL}/visit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ visitorId: vid }),
+    // الزيارة بتتسجل من VisitTracker في التخطيط العام (أي صفحة دخول)،
+    // وهنا بنجيب الإحصائيات من غير كاش ونحدّثها فور ما الزيارة تتعدّ
+    // وكل دقيقة، عشان الزوار والمستخدمين يزيدوا قدام العين من غير ريفريش.
+    const loadStats = () => {
+      fetch(`${WORKER_BASE_URL}/public-stats?t=${Date.now()}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (alive && d?.ok) setStats(d);
         })
-          .then((r) => r.json())
-          .then((d) => {
-            if (d?.ok) localStorage.setItem('alhodoor-visit-day', today);
-          })
-          .catch(() => {});
-      }
-    } catch {}
-    fetch(`${WORKER_BASE_URL}/public-stats`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (alive && d?.ok) setStats(d);
-      })
-      .catch(() => {});
-    fetchBlogPosts(12).then((p) => alive && setPosts(p.slice(0, 12))).catch(() => {});
+        .catch(() => {});
+    };
+    loadStats();
+    const onCounted = () => loadStats();
+    window.addEventListener('alhodoor:visit-counted', onCounted);
+    const timer = setInterval(loadStats, 60000);
+    fetchBlogPosts(3).then((p) => alive && setPosts(p)).catch(() => {});
     return () => {
       alive = false;
+      window.removeEventListener('alhodoor:visit-counted', onCounted);
+      clearInterval(timer);
     };
   }, []);
 
