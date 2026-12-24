@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ref, onValue, update, remove, serverTimestamp } from 'firebase/database';
+import { ref, onValue, update, serverTimestamp } from 'firebase/database';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useDatabase, useFirestore, useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -13,12 +13,11 @@ import {
   Copy,
   ExternalLink,
   Loader2,
-  Trash2,
+  MessageSquareText,
   User,
 } from 'lucide-react';
 import {
   PROFILE_TEMPLATES,
-  ProfileMessage,
   ProfileTemplate,
   PublicProfile,
 } from '@/lib/public-profile';
@@ -41,8 +40,6 @@ export default function ProfileEditor() {
   const { toast } = useToast();
   const [form, setForm] = useState<PublicProfile>({ template: 'navy' });
   const [account, setAccount] = useState<any>(null);
-  const [messages, setMessages] = useState<ProfileMessage[]>([]);
-  const [replies, setReplies] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -51,20 +48,11 @@ export default function ProfileEditor() {
     const off1 = onValue(ref(database, `publicProfiles/${user.uid}`), (snap) => {
       if (snap.exists()) setForm((f) => ({ ...f, ...snap.val() }));
     });
-    const off2 = onValue(ref(database, `profileMessages/${user.uid}`), (snap) => {
-      const val = snap.val() || {};
-      setMessages(
-        Object.entries<any>(val)
-          .map(([id, v]) => ({ id, ...v }))
-          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)),
-      );
-    });
     const off3 = onSnapshot(doc(firestore, 'users', user.uid), (snap) => {
       if (snap.exists()) setAccount(snap.data());
     });
     return () => {
       off1();
-      off2();
       off3();
     };
   }, [database, firestore, user]);
@@ -252,65 +240,24 @@ export default function ProfileEditor() {
         </button>
       </section>
 
-      <section className="app-card space-y-4 p-5 sm:p-6">
-        <h2 className="text-lg font-black">
-          رسائل وتعليقات صفحتك
-          <span className="ms-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-black text-primary">
-            {messages.length}
-          </span>
-        </h2>
-        {messages.length === 0 ? (
-          <p className="py-4 text-center font-bold text-muted-foreground">
-            لسه مفيش رسائل على صفحتك.
+      <section className="app-card flex flex-wrap items-center gap-4 p-5 sm:p-6">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <MessageSquareText className="h-6 w-6" />
+        </span>
+        <div className="min-w-52 flex-1">
+          <h2 className="text-lg font-black">رسائل وتعليقات صفحتك</h2>
+          <p className="mt-1 text-sm font-semibold text-muted-foreground">
+            الرسائل بقت في قسم لوحدها في القائمة الجانبية، في جدول تقدر ترد
+            منه على كل رسالة.
           </p>
-        ) : (
-          messages.map((m) => (
-            <article key={m.id} className="rounded-3xl bg-muted/50 p-4">
-              <p className="font-black">{m.name || 'زائر'}</p>
-              <p className="mt-1 whitespace-pre-line font-semibold text-muted-foreground">
-                {m.message}
-              </p>
-              {m.reply && (
-                <p className="mt-2 rounded-2xl bg-primary/5 p-3 font-semibold">
-                  <span className="font-black text-primary">ردك: </span>
-                  {m.reply}
-                </p>
-              )}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <input
-                  value={replies[m.id] ?? m.reply ?? ''}
-                  onChange={(e) => setReplies((r) => ({ ...r, [m.id]: e.target.value }))}
-                  placeholder="اكتب ردك…"
-                  maxLength={1000}
-                  className="h-11 min-w-52 flex-1 rounded-2xl border border-border bg-background px-4 font-bold outline-none focus:ring-2 focus:ring-primary/30"
-                />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const text = (replies[m.id] ?? '').trim();
-                    if (!text) return;
-                    await update(ref(database, `profileMessages/${user.uid}/${m.id}`), {
-                      reply: text.slice(0, 1000),
-                      repliedAt: serverTimestamp(),
-                    });
-                    toast({ title: 'اتنشر ردك على صفحتك' });
-                  }}
-                  className="h-11 rounded-2xl bg-blue-600 px-5 font-black text-white"
-                >
-                  رد
-                </button>
-                <button
-                  type="button"
-                  aria-label="حذف الرسالة"
-                  onClick={() => remove(ref(database, `profileMessages/${user.uid}/${m.id}`))}
-                  className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/40"
-                >
-                  <Trash2 className="h-5 w-5" />
-                </button>
-              </div>
-            </article>
-          ))
-        )}
+        </div>
+        <Link
+          href="/messages"
+          className="inline-flex h-11 items-center gap-2 rounded-2xl bg-blue-600 px-5 font-black text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-500"
+        >
+          <MessageSquareText className="h-5 w-5" />
+          فتح الرسائل
+        </Link>
       </section>
     </div>
   );

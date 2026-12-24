@@ -2,7 +2,6 @@
 
 import AccountManagement from '@/components/features/account/AccountManagement';
 import ProfilePhotoUpload from '@/components/features/account/ProfilePhotoUpload';
-import ProfileEditor from '@/components/features/profile/ProfileEditor';
 import {
   PageHeader,
   PageHeaderTitle,
@@ -21,8 +20,8 @@ export default function AccountPage() {
         <PageHeader>
           <PageHeaderTitle>إدارة الحساب</PageHeaderTitle>
           <PageHeaderDescription>
-            قم بتحديث معلومات ملفك الشخصي وربط حساب جوجل والبريد، واعمل صفحة
-            البروفايل العامة الخاصة بيك.
+            قم بتحديث معلومات ملفك الشخصي وربط حساب جوجل والبريد. صفحة
+            البروفايل العامة ورسائلها بقوا في قسمين لوحدهم في القائمة الجانبية.
           </PageHeaderDescription>
         </PageHeader>
         <Button
@@ -35,7 +34,6 @@ export default function AccountPage() {
         </Button>
       </div>
       <ProfilePhotoUpload />
-      <ProfileEditor />
       <AccountManagement />
     </div>
   );
