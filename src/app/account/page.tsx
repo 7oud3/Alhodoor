@@ -1,8 +1,8 @@
-
 'use client';
 
 import AccountManagement from '@/components/features/account/AccountManagement';
 import ProfilePhotoUpload from '@/components/features/account/ProfilePhotoUpload';
+import ProfileEditor from '@/components/features/profile/ProfileEditor';
 import {
   PageHeader,
   PageHeaderTitle,
@@ -21,11 +21,12 @@ export default function AccountPage() {
         <PageHeader>
           <PageHeaderTitle>إدارة الحساب</PageHeaderTitle>
           <PageHeaderDescription>
-            قم بتحديث معلومات ملفك الشخصي وربط حساب جوجل والبريد.
+            قم بتحديث معلومات ملفك الشخصي وربط حساب جوجل والبريد، واعمل صفحة
+            البروفايل العامة الخاصة بيك.
           </PageHeaderDescription>
         </PageHeader>
-        <Button 
-          variant="outline" 
+        <Button
+          variant="outline"
           onClick={() => router.back()}
           className="rounded-xl border-primary/20 hover:bg-primary/5 transition-all"
         >
@@ -34,6 +35,7 @@ export default function AccountPage() {
         </Button>
       </div>
       <ProfilePhotoUpload />
+      <ProfileEditor />
       <AccountManagement />
     </div>
   );

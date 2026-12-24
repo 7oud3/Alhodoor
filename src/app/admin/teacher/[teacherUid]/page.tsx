@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { collection, deleteDoc, doc, increment, onSnapshot, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { useFirestore, useUser } from '@/firebase';
+import { ref as rtdbRef, update as rtdbUpdate } from 'firebase/database';
+import { useDatabase, useFirestore, useUser } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { useToast } from '@/hooks/use-toast';
 import { isSuperAdminEmail } from '@/lib/constants';
@@ -25,6 +26,7 @@ export default function AdminTeacherPage() {
   const router = useRouter();
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const database = useDatabase();
   const { toast } = useToast();
   const { isAdmin, isSuperAdmin } = useAdmin();
   const [teacher, setTeacher] = useState<any>(null);
@@ -64,7 +66,16 @@ export default function AdminTeacherPage() {
   }), [attendance, feePays, withdrawals]);
 
   const upd = async (data: any, msg: string) => {
-    try { await updateDoc(doc(firestore, 'users', teacherUid), data); toast({ title: msg }); }
+    try {
+      await updateDoc(doc(firestore, 'users', teacherUid), data);
+      // مزامنة التوثيق لصفحة البروفايل العامة على Realtime Database
+      if ('isVerified' in data) {
+        await rtdbUpdate(rtdbRef(database, `publicProfiles/${teacherUid}`), {
+          isVerified: !!data.isVerified,
+        }).catch(() => {});
+      }
+      toast({ title: msg });
+    }
     catch { toast({ variant: 'destructive', title: 'تعذّر تنفيذ الإجراء' }); }
   };
   const setSub = (days: number) => upd({
