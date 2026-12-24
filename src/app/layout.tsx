@@ -15,7 +15,7 @@ import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS, OG_IM
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: SITE_TITLE, template: '%s | الحضور' },
+  title: { default: SITE_TITLE, template: '%s' },
   description: SITE_DESCRIPTION,
   keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
@@ -32,11 +32,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.svg?v=4', type: 'image/svg+xml', sizes: 'any' },
+      { url: '/favicon.svg?v=5', type: 'image/svg+xml', sizes: 'any' },
       { url: '/api/icon/192', type: 'image/png', sizes: '192x192' },
       { url: '/api/icon/512', type: 'image/png', sizes: '512x512' },
     ],
-    shortcut: [{ url: '/favicon.svg?v=4', type: 'image/svg+xml' }],
+    shortcut: [{ url: '/favicon.svg?v=5', type: 'image/svg+xml' }],
     apple: [{ url: '/api/icon/180', type: 'image/png', sizes: '180x180' }],
   },
   openGraph: {
@@ -49,12 +49,12 @@ export const metadata: Metadata = {
     images: [OG_IMAGE],
   },
   twitter: {
-    card: 'summary_large_image',
+    card: 'summary',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     images: [OG_IMAGE.url],
   },
-  other: { 'og:image:alt': 'شعار منصة الحضور' },
+  other: { 'og:image:alt': 'الحضور' },
 };
 
 // بدون maximumScale حتى يقدر المستخدم يكبّر الصفحة (إمكانية وصول).
@@ -113,7 +113,7 @@ export default function RootLayout({
                 },
                 {
                   '@type': 'SoftwareApplication',
-                  name: 'الحضور — منصة المعلم',
+                  name: 'الحضور',
                   operatingSystem: 'Web, Android, iOS',
                   applicationCategory: 'EducationalApplication',
                   description: SITE_DESCRIPTION,
