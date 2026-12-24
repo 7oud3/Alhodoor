@@ -50,6 +50,7 @@ import {
   unlink,
   reauthenticateWithPopup,
 } from 'firebase/auth';
+import { emailLinkErrorMessage, sendEmailLinkForAccountLinking } from '@/lib/email-link-auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useState, useRef, useEffect } from 'react';
 import { doc, setDoc, serverTimestamp, collection, getDocs, updateDoc } from 'firebase/firestore';
@@ -101,24 +102,21 @@ export default function AccountManagement() {
   const { toast } = useToast();
   
   const [isSaving, setIsSaving] = useState(false);
+  const [isSendingEmailLink, setIsSendingEmailLink] = useState(false);
+  const [emailLinkSent, setEmailLinkSent] = useState(false);
+  const [providersVersion, setProvidersVersion] = useState(0);
   const [isRequestingDeletion, setIsRequestingDeletion] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isLinking, setIsLinking] = useState<string | null>(null);
-  const [isUnlinking, setIsUnlinking] = useState<string | null>(null);
+  const [unlinkTarget, setUnlinkTarget] = useState<string | null>(null);
   const [selectedReason, setSelectedReason] = useState<string>(DELETION_REASONS[0]);
   const [copied, setCopied] = useState(false);
-  const [providerIds, setProviderIds] = useState<string[]>([]);
-  const [unlinkTarget, setUnlinkTarget] = useState<string | null>(null);
   const [customReason, setCustomReason] = useState('');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const userRef = useMemoFirebase(() => user ? doc(firestore, 'users', user.uid) : null, [user, firestore]);
   const { data: userProfile } = useDoc<any>(userRef);
-
-  useEffect(() => {
-    setProviderIds(user?.providerData?.map((p) => p.providerId) || []);
-  }, [user]);
 
   const form = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -209,71 +207,96 @@ export default function AccountManagement() {
   };
 
 
+  const providerIds = (user?.providerData || []).map((provider) => provider.providerId);
+  const googleProvider = (user?.providerData || []).find((provider) => provider.providerId === 'google.com');
+  const emailProvider = (user?.providerData || []).find((provider) => provider.providerId === 'password');
   const hasGoogle = providerIds.includes('google.com');
   const hasEmail = providerIds.includes('password');
-  const canUnlink = providerIds.length > 1;
-
-  const refreshProviders = async () => {
-    await reloadUser();
-    setProviderIds(auth.currentUser?.providerData?.map((p) => p.providerId) || []);
-  };
+  void providersVersion;
 
   const handleLinkGoogle = async () => {
     if (!user) return;
-    setIsLinking('google.com');
+    setIsLinking('google');
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       await linkWithPopup(user, provider);
-      await refreshProviders();
+      await reloadUser();
+      setProvidersVersion((value) => value + 1);
       notifyPlatformEvent('account_updated', 'تم ربط حساب جوجل');
-      toast({ title: 'تم ربط حساب جوجل بنجاح', description: 'تقدر تسجل دخولك بجوجل أو ببريدك من دلوقتي.' });
-    } catch (e: any) {
-      const code = e?.code || '';
+      toast({ title: 'تم ربط حساب جوجل بحسابك', description: 'تقدر تدخل بعد كده بجوجل أو برابط البريد.' });
+    } catch (error: any) {
+      const code = error?.code || '';
       toast({
         variant: 'destructive',
         title: 'تعذّر ربط حساب جوجل',
         description:
           code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use'
-            ? 'حساب جوجل ده مربوط بحساب تاني على المنصة.'
+            ? 'حساب جوجل ده مربوط بحساب تاني في المنصة.'
             : code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request'
-              ? 'اتقفلت نافذة جوجل قبل إتمام الربط.'
-              : 'حاول تاني، ولو المشكلة استمرت سجل خروج ودخول من جديد.',
+              ? 'اتقفلت نافذة جوجل قبل إكمال الربط.'
+              : 'حاول تاني، واتأكد إن حساب جوجل هو نفس بريد حسابك لو أمكن.',
       });
-    } finally { setIsLinking(null); }
+    } finally {
+      setIsLinking(null);
+    }
   };
+
+  const canUnlink = providerIds.length > 1;
 
   const handleUnlink = async (providerId: string) => {
     if (!user) return;
+    const label = providerId === 'google.com' ? 'حساب جوجل' : 'البريد';
     if (!canUnlink) {
-      toast({ variant: 'destructive', title: 'مش هينفع تلغي الربط', description: 'دي وسيلة الدخول الوحيدة لحسابك. اربط وسيلة تانية الأول.' });
+      toast({ variant: 'destructive', title: 'اربط وسيلة دخول تانية الأول', description: `دي وسيلة الدخول الوحيدة لحسابك، لازم يكون عندك طريقة دخول تانية قبل إلغاء ربط ${label}.` });
       return;
     }
-    setIsUnlinking(providerId);
+    setIsLinking(`${providerId}-unlink`);
     try {
       try {
         await unlink(user, providerId);
-      } catch (e: any) {
-        if (e?.code !== 'auth/requires-recent-login') throw e;
-        // إعادة تأكيد الهوية بجوجل لو مربوط، وبعدين إعادة محاولة إلغاء الربط
-        if (!hasGoogle) throw e;
+      } catch (error: any) {
+        if (error?.code !== 'auth/requires-recent-login' || !hasGoogle) throw error;
         await reauthenticateWithPopup(user, new GoogleAuthProvider());
         await unlink(user, providerId);
       }
       setUnlinkTarget(null);
-      await refreshProviders();
-      const label = providerId === 'google.com' ? 'جوجل' : 'البريد';
+      await reloadUser();
+      setProvidersVersion((value) => value + 1);
       notifyPlatformEvent('account_updated', `تم إلغاء ربط ${label}`);
-      toast({ title: `تم إلغاء ربط ${label}`, description: 'مش هتقدر تسجل دخولك بالوسيلة دي تاني، وباقي وسائل الدخول شغالة زي ما هي.' });
-    } catch (e: any) {
+      toast({ title: `تم إلغاء ربط ${label}`, description: 'مش هتقدر تسجل دخولك بالوسيلة دي تاني، وباقي وسائل الدخول شغالة زي ما هي. وتقدر ترجع تربطها في أي وقت من هنا.' });
+    } catch (error: any) {
       toast({
         variant: 'destructive',
-        title: 'تعذّر إلغاء الربط',
-        description: e?.code === 'auth/requires-recent-login'
+        title: `تعذّر إلغاء ربط ${label}`,
+        description: error?.code === 'auth/requires-recent-login'
           ? 'لأمان حسابك سجل خروج ودخول من جديد، وبعدين جرّب إلغاء الربط.'
           : 'حاول تاني، ولو المشكلة استمرت سجل خروج ودخول من جديد.',
       });
-    } finally { setIsUnlinking(null); }
+    } finally {
+      setIsLinking(null);
+    }
+  };
+
+  const handleLinkEmail = async () => {
+    if (!user?.email) return;
+    setIsSendingEmailLink(true);
+    try {
+      await sendEmailLinkForAccountLinking(auth, user.email);
+      setEmailLinkSent(true);
+      toast({
+        title: 'اتبعت رابط ربط البريد',
+        description: 'افتح بريدك واضغط الرابط وانت مسجل دخولك بجوجل، وهيتربط البريد بنفس الحساب.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'تعذّر إرسال رابط ربط البريد',
+        description: emailLinkErrorMessage(error, 'حاول تاني بعد شوية.'),
+      });
+    } finally {
+      setIsSendingEmailLink(false);
+    }
   };
 
   const handleRequestDeletion = async () => {
@@ -456,46 +479,36 @@ export default function AccountManagement() {
         <Card className="border-0 shadow-xl rounded-[2rem] overflow-hidden bg-white dark:bg-slate-900">
           <CardHeader className="bg-primary/5 border-b border-primary/10">
             <CardTitle className="text-xl flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-primary" />
-              ربط الحسابات
+              <LinkIcon className="h-5 w-5 text-primary" />
+              ربط حساب جوجل والبريد
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-6 space-y-4">
-            <p className="text-sm font-semibold text-muted-foreground">
-              اربط حساب جوجل ببريدك عشان تسجل دخولك بأي وسيلة، وتقدر تلغي ربط أي وسيلة في أي وقت طالما في وسيلة تانية شغالة.
+            <p className="text-sm font-bold leading-relaxed text-muted-foreground">
+              الدخول بقى بالبريد بس من غير كلمة مرور. اربط حساب جوجل عشان تدخل بيه كمان، أو اربط بريدك لو داخل بجوجل.
             </p>
 
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white dark:bg-slate-800 shadow-sm font-black text-lg">
-                  <span className="bg-gradient-to-br from-blue-500 via-red-500 to-amber-500 bg-clip-text text-transparent">G</span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white shadow-sm dark:bg-slate-800">
+                  <svg className="h-5 w-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 12-4.53z"/></svg>
                 </span>
                 <div className="min-w-0">
                   <p className="font-black">حساب جوجل</p>
-                  <p className="text-xs font-semibold text-muted-foreground truncate">
-                    {hasGoogle ? (user?.providerData?.find((p) => p.providerId === 'google.com')?.email || 'مربوط بحسابك') : 'مش مربوط لسه'}
-                  </p>
+                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{googleProvider?.email || 'مش مربوط لسه'}</p>
                 </div>
               </div>
               {hasGoogle ? (
                 <div className="flex shrink-0 items-center gap-2">
-                  <Badge className="rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-bold gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> مربوط
-                  </Badge>
-                  <Button
-                    variant="outline"
-                    disabled={!canUnlink || isUnlinking !== null}
-                    onClick={() => setUnlinkTarget('google.com')}
-                    className="h-10 rounded-xl font-bold gap-1.5 text-rose-600 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600"
-                    title={!canUnlink ? 'دي وسيلة الدخول الوحيدة، اربط وسيلة تانية الأول' : 'إلغاء ربط حساب جوجل'}
-                  >
-                    {isUnlinking === 'google.com' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
+                  <Badge className="rounded-full bg-emerald-600 font-black hover:bg-emerald-600"><CheckCircle2 className="ms-1 h-3.5 w-3.5" /> مربوط</Badge>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setUnlinkTarget('google.com')} disabled={isLinking !== null || !canUnlink} title={!canUnlink ? 'دي وسيلة الدخول الوحيدة، اربط البريد الأول' : 'إلغاء ربط حساب جوجل'} className="rounded-full font-black text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40">
+                    {isLinking === 'google.com-unlink' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
                     إلغاء الربط
                   </Button>
                 </div>
               ) : (
-                <Button onClick={handleLinkGoogle} disabled={isLinking !== null} className="h-11 shrink-0 rounded-xl font-black gap-2">
-                  {isLinking === 'google.com' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />}
+                <Button type="button" onClick={handleLinkGoogle} disabled={isLinking !== null} className="h-11 shrink-0 rounded-xl font-black gap-2">
+                  {isLinking === 'google' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LinkIcon className="h-4 w-4" />}
                   ربط حساب جوجل
                 </Button>
               )}
@@ -503,40 +516,39 @@ export default function AccountManagement() {
 
             <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/50 p-4">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                   <Mail className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="font-black">البريد الإلكتروني</p>
-                  <p className="text-xs font-semibold text-muted-foreground truncate" dir="ltr">
-                    {hasEmail ? (user?.email || '') : 'مش مربوط لسه'}
-                  </p>
+                  <p className="font-black">الدخول برابط البريد</p>
+                  <p className="truncate text-xs font-bold text-muted-foreground" dir="ltr">{emailProvider?.email || user?.email || 'مش مربوط لسه'}</p>
                 </div>
               </div>
               {hasEmail ? (
                 <div className="flex shrink-0 items-center gap-2">
-                  <Badge className="rounded-full bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 font-bold gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> مربوط
-                  </Badge>
-                  <Button
-                    variant="outline"
-                    disabled={!canUnlink || isUnlinking !== null}
-                    onClick={() => setUnlinkTarget('password')}
-                    className="h-10 rounded-xl font-bold gap-1.5 text-rose-600 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600"
-                    title={!canUnlink ? 'دي وسيلة الدخول الوحيدة، اربط وسيلة تانية الأول' : 'إلغاء ربط البريد'}
-                  >
-                    {isUnlinking === 'password' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
+                  <Badge className="rounded-full bg-emerald-600 font-black hover:bg-emerald-600"><CheckCircle2 className="ms-1 h-3.5 w-3.5" /> مربوط</Badge>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setUnlinkTarget('password')} disabled={isLinking !== null || !canUnlink} title={!canUnlink ? 'دي وسيلة الدخول الوحيدة، اربط حساب جوجل الأول' : 'إلغاء ربط البريد'} className="rounded-full font-black text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40">
+                    {isLinking === 'password-unlink' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
                     إلغاء الربط
                   </Button>
                 </div>
               ) : (
-                <Badge variant="outline" className="shrink-0 rounded-full font-bold">غير مربوط</Badge>
+                <Button type="button" variant="outline" onClick={handleLinkEmail} disabled={isSendingEmailLink || !user?.email} className="h-11 shrink-0 rounded-xl font-black gap-2">
+                  {isSendingEmailLink ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                  ربط البريد
+                </Button>
               )}
             </div>
 
+            {emailLinkSent && !hasEmail && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
+                اتبعت رابط الربط لبريدك. افتحه واضغط الرابط وانت لسه مسجل دخولك، وهيتربط البريد بنفس حساب جوجل.
+              </div>
+            )}
+
             {!canUnlink && (
-              <p className="text-xs font-semibold text-muted-foreground">
-                إلغاء الربط بيظهر لما يكون عندك وسيلتين دخول، عشان حسابك ما يتقفلش عليك.
+              <p className="text-xs font-bold text-muted-foreground">
+                إلغاء الربط بيشتغل لما يكون عندك وسيلتين دخول مربوطين، عشان حسابك ما يتقفلش عليك.
               </p>
             )}
 
@@ -555,10 +567,10 @@ export default function AccountManagement() {
                   <AlertDialogCancel className="rounded-xl font-bold">تراجع</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={(e) => { e.preventDefault(); if (unlinkTarget) void handleUnlink(unlinkTarget); }}
-                    disabled={isUnlinking !== null}
+                    disabled={isLinking !== null}
                     className="rounded-xl font-black bg-rose-600 hover:bg-rose-700"
                   >
-                    {isUnlinking !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {isLinking !== null ? <Loader2 className="ms-1 h-4 w-4 animate-spin" /> : null}
                     تأكيد إلغاء الربط
                   </AlertDialogAction>
                 </AlertDialogFooter>
