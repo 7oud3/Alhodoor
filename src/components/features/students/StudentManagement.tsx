@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
+import { copyParentLink } from '@/lib/short-link';
 import { UserPlus, Search, QrCode, Loader2, Trash2, Edit, GraduationCap, Archive, Filter, MoreVertical, Share2, Layers } from 'lucide-react';
 import { Student } from '@/lib/definitions';
 import StudentQRCodeDialog from './StudentQRCodeDialog';
@@ -156,11 +157,11 @@ export default function StudentManagement() {
     });
   };
 
-  const handleShareLink = (student: Student) => {
+  const handleShareLink = async (student: Student) => {
     if (!user) return;
-    const portalUrl = `${window.location.origin}/p/${user.uid}/${student.id}`;
-    navigator.clipboard.writeText(portalUrl);
-    toast({ title: "تم نسخ الرابط", description: "يمكنك الآن إرسال رابط المتابعة لولي الأمر عبر الواتساب." });
+    toast({ title: "جاري تجهيز الرابط واختصاره", description: "لحظة واحدة…" });
+    const kind = await copyParentLink(user, student.id, student.name);
+    toast({ title: "تم نسخ الرابط", description: kind === 'short' ? "اتنسخ الرابط المختصر، ابعته لولي الأمر عبر الواتساب." : "يمكنك الآن إرسال رابط المتابعة لولي الأمر عبر الواتساب." });
   };
 
   const activeStudents = useMemo(() => students.filter(s => !s.isArchived), [students]);

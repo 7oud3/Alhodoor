@@ -27,6 +27,7 @@ import { ar } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { copyParentLink } from '@/lib/short-link';
 import { useState } from 'react';
 
 export default function StudentProfilePage() {
@@ -48,11 +49,11 @@ export default function StudentProfilePage() {
   const studentPayments = payments.filter((p) => p.studentId === student?.id || p.studentId === studentId);
   const studentExams = exams.filter((e) => e.studentId === student?.id || e.studentId === studentId);
 
-  const handleShareLink = () => {
+  const handleShareLink = async () => {
     if (!user || !student) return;
-    const portalUrl = `${window.location.origin}/p/${user.uid}/${student.id}`;
-    navigator.clipboard.writeText(portalUrl);
-    toast({ title: "تم نسخ الرابط", description: "رابط متابعة ولي الأمر جاهز للمشاركة الآن." });
+    toast({ title: "جاري تجهيز الرابط واختصاره", description: "لحظة واحدة…" });
+    const kind = await copyParentLink(user, student.id, student.name);
+    toast({ title: "تم نسخ الرابط", description: kind === 'short' ? "اتنسخ الرابط المختصر وجاهز للمشاركة الآن." : "رابط متابعة ولي الأمر جاهز للمشاركة الآن." });
   };
 
   const handleManualSync = async () => {

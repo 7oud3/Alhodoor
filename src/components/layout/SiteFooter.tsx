@@ -78,7 +78,6 @@ export default function SiteFooter() {
       <div className="border-t border-white/15">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-sm font-bold text-blue-100/75 sm:px-6 md:flex-row md:text-right">
           <p>جميع الحقوق محفوظة © {year} لمنصة الحضور — CybeNode</p>
-          <p>صُنع لخدمة المعلمين وإدارة فصولهم بسهولة</p>
         </div>
       </div>
     </footer>
