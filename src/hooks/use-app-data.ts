@@ -18,11 +18,12 @@ import {
   getDoc,
   writeBatch
 } from "firebase/firestore";
-import { ref, set, remove } from "firebase/database";
+import { ref, set, remove, get, update as rtdbUpdate } from "firebase/database";
 import { format, parse, startOfMonth, addMonths, isBefore, isSameMonth } from 'date-fns';
 import { useAdmin } from "@/hooks/use-admin";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { notifyPlatformEvent } from '@/lib/telegram-events';
+import { isAdminEmail } from '@/lib/constants';
 
 /**
  * دالة ذكية لحساب كافة الشهور المطلوبة من مجموعة فترات زمنية
@@ -147,6 +148,7 @@ export function useTargetUid() {
 
 export function useAllUsers() {
   const firestore = useFirestore();
+  const database = useDatabase();
   const { user } = useUser();
   const { isAdmin } = useAdmin();
 
@@ -162,9 +164,40 @@ export function useAllUsers() {
     notifyPlatformEvent('admin_action', `${!currentStatus ? 'حظر' : 'فك حظر'} مستخدم`);
   };
 
-  const toggleUserVerify = (userId: string, currentStatus: boolean) => {
+  // مزامنة التوثيق لصفحة البروفايل العامة على RTDB: سجل verifiedUsers
+  // (الأدمن بس يقدر يكتبه) + تحديث publicProfiles لو الصفحة موجودة أصلاً،
+  // عشان ما نعملش صفحة بروفايل فاضية للي لسه ما فعّلهاش.
+  const syncVerifiedBadge = async (userId: string, verified: boolean) => {
+    if (!database || !isAdminEmail(user?.email)) return;
+    try {
+      await rtdbUpdate(ref(database, `verifiedUsers/${userId}`), { isVerified: verified });
+      const snap = await get(ref(database, `publicProfiles/${userId}`));
+      if (snap.exists() && !!snap.val()?.isVerified !== verified) {
+        await rtdbUpdate(ref(database, `publicProfiles/${userId}`), { isVerified: verified });
+      }
+    } catch {}
+  };
+
+  // الحسابات الموثقة من قبل ما صفحة البروفايل تتعمل: زامن علامتها تلقائياً
+  // أول ما الأدمن يفتح لوحته، من غير ما يحتاج يلغي التوثيق ويعيد تفعيله.
+  const verifiedSignature = (users || []).map((u: any) => `${u.id}:${u.isVerified ? 1 : 0}`).join('|');
+  const syncedSignatureRef = useRef('');
+  useEffect(() => {
+    if (!isAdmin || !database || !isAdminEmail(user?.email) || !users?.length) return;
+    if (syncedSignatureRef.current === verifiedSignature) return;
+    syncedSignatureRef.current = verifiedSignature;
+    (async () => {
+      for (const u of users as any[]) {
+        await syncVerifiedBadge(u.id, !!u.isVerified);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verifiedSignature, isAdmin, database, user?.email]);
+
+  const toggleUserVerify = async (userId: string, currentStatus: boolean) => {
     if (!isAdmin || !firestore) return;
-    updateDoc(doc(firestore, 'users', userId), { isVerified: !currentStatus });
+    await updateDoc(doc(firestore, 'users', userId), { isVerified: !currentStatus });
+    await syncVerifiedBadge(userId, !currentStatus);
     notifyPlatformEvent('admin_action', `${!currentStatus ? 'توثيق' : 'إلغاء توثيق'} مستخدم`);
   };
 

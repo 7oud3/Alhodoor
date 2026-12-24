@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { collection, deleteDoc, doc, increment, onSnapshot, query, serverTimestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
-import { ref as rtdbRef, update as rtdbUpdate } from 'firebase/database';
+import { ref as rtdbRef, update as rtdbUpdate, get as rtdbGet } from 'firebase/database';
 import { useDatabase, useFirestore, useUser } from '@/firebase';
 import { useAdmin } from '@/hooks/use-admin';
 import { useToast } from '@/hooks/use-toast';
@@ -70,9 +70,17 @@ export default function AdminTeacherPage() {
       await updateDoc(doc(firestore, 'users', teacherUid), data);
       // مزامنة التوثيق لصفحة البروفايل العامة على Realtime Database
       if ('isVerified' in data) {
-        await rtdbUpdate(rtdbRef(database, `publicProfiles/${teacherUid}`), {
-          isVerified: !!data.isVerified,
-        }).catch(() => {});
+        try {
+          await rtdbUpdate(rtdbRef(database, `verifiedUsers/${teacherUid}`), {
+            isVerified: !!data.isVerified,
+          });
+          const snap = await rtdbGet(rtdbRef(database, `publicProfiles/${teacherUid}`));
+          if (snap.exists()) {
+            await rtdbUpdate(rtdbRef(database, `publicProfiles/${teacherUid}`), {
+              isVerified: !!data.isVerified,
+            });
+          }
+        } catch {}
       }
       toast({ title: msg });
     }
