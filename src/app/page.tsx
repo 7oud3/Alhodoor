@@ -282,7 +282,7 @@ export default function LandingPage() {
                 )}
                 <div className="flex flex-1 flex-col p-6">
                   <h3 className="text-lg font-black leading-snug">{post.title}</h3>
-                  <p className="mt-2 flex-1 font-semibold leading-relaxed text-muted-foreground">{post.summary}…</p>
+                  <p className="mt-2 line-clamp-3 flex-1 font-semibold leading-relaxed text-muted-foreground">{post.summary}…</p>
                   <p className="mt-4 inline-flex items-center gap-1 font-black text-primary">
                     اقرأ المقال <ArrowLeft className="h-4 w-4" />
                   </p>
