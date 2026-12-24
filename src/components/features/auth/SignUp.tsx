@@ -43,7 +43,7 @@ import { ShieldCheck, QrCode, BarChart3, Sparkles, Lock } from "lucide-react";
 const formSchema = z.object({
   displayName: z.string().trim().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل.").max(80, "الاسم طويل جداً."),
   email: z.string().trim().toLowerCase().max(254, "البريد طويل جداً.").email("الرجاء إدخال بريد إلكتروني صالح."),
-  photoURL: z.string().url("يجب رفع صورة شخصية لإكمال التسجيل.").min(1, "الصورة الشخصية مطلوبة.").refine((value) => value.startsWith("https://"), "الصورة لازم تكون من رفع المنصة."),
+  photoURL: z.string().trim().min(1, "الصورة الشخصية مطلوبة: حط رابط صورتك أو ارفعها.").max(1000, "رابط الصورة طويل جداً.").url("حط رابط صورة صحيح أو ارفع صورتك.").refine((value) => value.startsWith("https://") || value.startsWith("http://"), "رابط الصورة لازم يبدأ بـ https:// أو http://"),
   countryCode: z.string().min(1, "مطلوب"),
   phone: z.string().regex(/^[\d\s]{8,15}$/, "رقم الهاتف إلزامي وغير صحيح."),
   paymentTiming: z.enum(['start', 'mid', 'end'], { required_error: "يرجى اختيار توقيت الدفع" }),
@@ -107,6 +107,16 @@ export default function SignUp() {
     } finally {
       setIsUploading(false);
     }
+  };
+
+  // الصورة الشخصية: يقدر يحط رابط صورته الخاص أو يرفعها من جهازه.
+  // لو كان رفع صورة وبعدين كتب رابط تاني، الصورة المرفوعة تتمسح من السيرفر.
+  const handlePhotoUrlChange = (value: string, onChange: (value: string) => void) => {
+    if (uploadedPhotoRef.current && value.trim() !== uploadedPhotoRef.current) {
+      deleteImage(uploadedPhotoRef.current);
+      uploadedPhotoRef.current = "";
+    }
+    onChange(value);
   };
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -360,31 +370,45 @@ export default function SignUp() {
                 name="photoURL"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">الصورة الشخصية</FormLabel>
+                    <FormLabel className="font-black text-[10px] uppercase tracking-widest text-muted-foreground px-1">الصورة الشخصية — رابط أو رفع</FormLabel>
                     <FormControl>
-                      <div className="flex gap-2">
+                      <div className="flex items-center gap-2">
+                        {field.value?.startsWith("http") ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={field.value}
+                            alt="معاينة الصورة الشخصية"
+                            className="h-14 w-14 shrink-0 rounded-2xl border border-border object-cover bg-muted"
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                            onLoad={(e) => { (e.target as HTMLImageElement).style.display = ""; }}
+                          />
+                        ) : null}
                         <div className="relative flex-grow">
                             <ImageIcon className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-primary" />
                             <Input
-                                placeholder="ارفع صورتك..."
-                                className="pr-12 rounded-2xl h-14 bg-muted/50 border-border placeholder:text-muted-foreground/60 focus:bg-muted text-[10px] font-mono transition-all"
+                                type="url"
+                                dir="ltr"
+                                placeholder="https://... رابط صورتك أو ارفعها"
+                                className="pr-12 rounded-2xl h-14 bg-muted/50 border-border placeholder:text-muted-foreground/60 focus:bg-muted text-[11px] font-mono transition-all"
                                 {...field}
-                                readOnly
+                                onChange={(e) => handlePhotoUrlChange(e.target.value, field.onChange)}
                             />
                         </div>
                         <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
-                        <Button 
-                            type="button" 
-                            variant="outline" 
-                            className={`h-14 rounded-2xl border-dashed border-border bg-muted/50 hover:bg-muted gap-2 transition-all ${form.getValues('photoURL') ? 'border-emerald-500/50 text-emerald-400' : ''}`}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={`h-14 shrink-0 rounded-2xl border-dashed border-border bg-muted/50 hover:bg-muted gap-2 transition-all ${field.value ? 'border-emerald-500/50 text-emerald-500' : ''}`}
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isUploading}
                         >
                             {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                            {form.getValues('photoURL') ? 'تم الرفع' : 'رفع'}
+                            {field.value ? 'تغيير' : 'رفع'}
                         </Button>
                       </div>
                     </FormControl>
+                    <p className="px-1 text-[11px] font-bold text-muted-foreground">حط رابط صورة جاهز عندك، أو اضغط «رفع» واختارها من جهازك.</p>
+                    <FormMessage className="text-[10px] font-bold" />
                   </FormItem>
                 )}
               />
