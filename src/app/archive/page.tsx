@@ -36,7 +36,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +54,7 @@ function ArchiveContent() {
   const { students, isLoading, updateStudent, deleteStudent } = useStudents();
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
+  const [deletingStudent, setDeletingStudent] = useState<any>(null);
 
   const archivedStudents = useMemo(() => 
     students.filter(s => s.isArchived && (!gradeFilter || s.grade === gradeFilter)), 
@@ -80,9 +80,14 @@ function ArchiveContent() {
     toast({ title: 'تمت الاستعادة', description: `تم نقل الطالب ${name} إلى القائمة النشطة.` });
   };
 
-  const handleDelete = (studentId: string) => {
-    deleteStudent(studentId);
-    toast({ variant: 'destructive', title: 'تم الحذف النهائي', description: 'تم مسح بيانات الطالب تماماً من النظام.' });
+  const handleDelete = async () => {
+    if (!deletingStudent) return;
+    const target = deletingStudent;
+    setDeletingStudent(null); // اقفل النافذة قبل حذف الصف عشان الموقع ميعلّقش
+    const ok = await deleteStudent(target.id);
+    toast(ok
+      ? { variant: 'destructive', title: 'تم الحذف النهائي', description: 'تم مسح بيانات الطالب تماماً من النظام.' }
+      : { variant: 'destructive', title: 'معرفناش نحذف', description: 'حصلت مشكلة، حاول تاني.' });
   };
 
   return (
@@ -174,33 +179,9 @@ function ArchiveContent() {
                                                             <span className="hidden sm:inline">استعادة</span>
                                                         </Button>
 
-                                                        <AlertDialog>
-                                                            <AlertDialogTrigger asChild>
-                                                                <Button variant="ghost" size="icon" className="text-rose-500 hover:bg-rose-50 rounded-full h-9 w-9">
-                                                                    <Trash2 className="h-4 w-4" />
-                                                                </Button>
-                                                            </AlertDialogTrigger>
-                                                            <AlertDialogContent className="rounded-[2.5rem]">
-                                                                <AlertDialogHeader>
-                                                                    <div className="flex items-center gap-3 text-rose-600 mb-2">
-                                                                        <AlertTriangle className="h-6 w-6" />
-                                                                        <AlertDialogTitle className="text-right font-black">حذف نهائي للطالب</AlertDialogTitle>
-                                                                    </div>
-                                                                    <AlertDialogDescription className="text-right font-bold leading-relaxed">
-                                                                        هل أنت متأكد من حذف الطالب ({student.name}) نهائياً؟ سيتم مسح كافة السجلات ولا يمكن التراجع.
-                                                                    </AlertDialogDescription>
-                                                                </AlertDialogHeader>
-                                                                <AlertDialogFooter className="flex-row-reverse gap-2">
-                                                                    <AlertDialogAction 
-                                                                        onClick={() => handleDelete(student.id)} 
-                                                                        className="bg-destructive hover:bg-destructive/90 rounded-xl px-8"
-                                                                    >
-                                                                        حذف نهائي
-                                                                    </AlertDialogAction>
-                                                                    <AlertDialogCancel className="rounded-xl">إلغاء</AlertDialogCancel>
-                                                                </AlertDialogFooter>
-                                                            </AlertDialogContent>
-                                                        </AlertDialog>
+                                                        <Button variant="ghost" size="icon" className="text-rose-500 hover:bg-rose-50 rounded-full h-9 w-9" onClick={() => setDeletingStudent(student)}>
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
                                                     </div>
                                                 </TableCell>
                                             </TableRow>
@@ -220,6 +201,24 @@ function ArchiveContent() {
                 <p className="text-slate-400 font-black">لا توجد سجلات مؤرشفة لهذا العرض حالياً.</p>
             </div>
         )}
+      <AlertDialog open={!!deletingStudent} onOpenChange={(open) => { if (!open) setDeletingStudent(null); }}>
+        <AlertDialogContent className="rounded-[2.5rem]">
+          <AlertDialogHeader>
+            <div className="flex items-center gap-3 text-rose-600 mb-2">
+              <AlertTriangle className="h-6 w-6" />
+              <AlertDialogTitle className="text-right font-black">حذف نهائي للطالب</AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-right font-bold leading-relaxed">
+              هل أنت متأكد من حذف الطالب ({deletingStudent?.name}) نهائياً؟ سيتم مسح كافة السجلات ولا يمكن التراجع.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={() => void handleDelete()} className="bg-destructive hover:bg-destructive/90 rounded-xl px-8">حذف نهائي</AlertDialogAction>
+            <AlertDialogCancel className="rounded-xl">إلغاء</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       </div>
     </div>
   );

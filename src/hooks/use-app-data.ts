@@ -15,9 +15,10 @@ import {
   onSnapshot,
   getDocs,
   where,
-  getDoc
+  getDoc,
+  writeBatch
 } from "firebase/firestore";
-import { ref, set } from "firebase/database";
+import { ref, set, remove } from "firebase/database";
 import { format, parse, startOfMonth, addMonths, isBefore, isSameMonth } from 'date-fns';
 import { useAdmin } from "@/hooks/use-admin";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -204,10 +205,30 @@ export function useStudents() {
     notifyPlatformEvent('student_updated', studentData?.name ? `الطالب: ${studentData.name}` : undefined);
   };
   
-  const deleteStudent = (studentId: string) => {
-    if (!targetUid || !firestore) return;
-    deleteDoc(doc(firestore, `users/${targetUid}/students`, studentId));
-    notifyPlatformEvent('student_deleted');
+  const deleteStudent = async (studentId: string) => {
+    if (!targetUid || !firestore) return false;
+    try {
+      // حذف سجلات الطالب المرتبطة على دفعات حتى لا تترك بيانات يتيمة
+      // تسبب مزامنة متكررة وتهنيجاً، ثم حذف الطالب وبوابة ولي الأمر.
+      for (const sub of ['attendance', 'payments', 'exams']) {
+        const snap = await getDocs(query(
+          collection(firestore, `users/${targetUid}/${sub}`),
+          where('studentId', '==', studentId),
+        ));
+        for (let i = 0; i < snap.docs.length; i += 400) {
+          const batch = writeBatch(firestore);
+          snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        }
+      }
+      await deleteDoc(doc(firestore, `users/${targetUid}/students`, studentId));
+      if (rtdb) await remove(ref(rtdb, `portal/${targetUid}/${studentId}`)).catch(() => {});
+      notifyPlatformEvent('student_deleted');
+      return true;
+    } catch (e) {
+      console.error('Delete student error:', e);
+      return false;
+    }
   };
 
   const forceSync = async (studentId: string) => {
@@ -332,8 +353,11 @@ export async function syncAllStudentsPortal(firestore: any, rtdb: any, teacherId
   if (!firestore || !rtdb || !teacherId) return { ok: 0, total: 0 };
   const snap = await getDocs(collection(firestore, `users/${teacherId}/students`));
   let ok = 0;
-  for (const d of snap.docs) {
-    if (await syncStudentPortal(firestore, rtdb, teacherId, d.id)) ok++;
+  // مزامنة متوازية محدودة بدل طالب ورا طالب (كانت بتطوّل وتعلّق الواجهة)
+  const docs = snap.docs;
+  for (let i = 0; i < docs.length; i += 5) {
+    const results = await Promise.all(docs.slice(i, i + 5).map((d) => syncStudentPortal(firestore, rtdb, teacherId, d.id)));
+    ok += results.filter(Boolean).length;
   }
   return { ok, total: snap.docs.length };
 }

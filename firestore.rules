@@ -149,21 +149,24 @@ service cloud.firestore {
     // التقييمات: القراءة عامة للعرض، لكن الإنشاء بس لمن عنده إذن
     // تقييم فعلي من الأدمن، وببيانات سليمة وباسمه هو.
     match /reviews/{id} {
-      allow read: if true;
+      // المنشور بس هو اللي يظهر للعامة، وصاحب التقييم والأدمن يشوفوا الكل
+      allow read: if resource.data.get('status', 'approved') == 'approved' ||
+        isAdmin() ||
+        (request.auth != null && resource.data.userId == request.auth.uid);
+      // أي مستخدم مسجل يقدر يقيّم مرة، والتقييم يدخل «قيد الموافقة»
       allow create: if request.auth != null &&
         request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
         request.resource.data.keys().hasOnly(
-          ['userId', 'userName', 'userPhoto', 'rating', 'comment', 'createdAt']) &&
+          ['userId', 'userName', 'userPhoto', 'rating', 'comment', 'status', 'createdAt']) &&
         request.resource.data.rating is int &&
         request.resource.data.rating >= 1 &&
         request.resource.data.rating <= 5 &&
         request.resource.data.comment is string &&
         request.resource.data.comment.size() > 0 &&
-        request.resource.data.comment.size() <= 2000 &&
-        exists(/databases/$(database)/documents/reviewPermissions/$(request.auth.uid)) &&
-        get(/databases/$(database)/documents/reviewPermissions/$(request.auth.uid))
-          .data.get('canReview', false) == true;
-      allow update, delete: if isOwner();
+        request.resource.data.comment.size() <= 2000;
+      // الموافقة/الرفض/الحذف للأدمن بس
+      allow update, delete: if isAdmin();
     }
 
     // أذونات التقييم: صاحبها يشوفها ويمسحها بعد الاستخدام،

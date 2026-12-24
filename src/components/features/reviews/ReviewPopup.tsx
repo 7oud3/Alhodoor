@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, collection, serverTimestamp, addDoc, deleteDoc } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, addDoc, deleteDoc, query, where, limit, getDocs } from 'firebase/firestore';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,8 +31,30 @@ export default function ReviewPopup() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (permission?.canReview) setIsOpen(true);
-  }, [permission]);
+    if (permission?.canReview) { setIsOpen(true); return; }
+    if (!user || !firestore) return;
+    // بطاقة التقييم تظهر للمستخدم المسجل لو لسه ما قيّمش،
+    // ولو قفلها ترجع بعد أسبوع. تأخير بسيط عشان متزحمش أول فتح.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let alive = true;
+    (async () => {
+      try {
+        const dismissed = Number(localStorage.getItem(`alhodoor-review-dismissed-${user.uid}`) || 0);
+        if (Date.now() - dismissed < 7 * 24 * 60 * 60 * 1000) return;
+        const snap = await getDocs(query(collection(firestore, 'reviews'), where('userId', '==', user.uid), limit(1)));
+        if (!alive || !snap.empty) return;
+        timer = setTimeout(() => { if (alive) setIsOpen(true); }, 4000);
+      } catch {}
+    })();
+    return () => { alive = false; if (timer) clearTimeout(timer); };
+  }, [permission, user, firestore]);
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open && user) {
+      try { localStorage.setItem(`alhodoor-review-dismissed-${user.uid}`, String(Date.now())); } catch {}
+    }
+  };
 
   const shown = hover || rating;
 
@@ -46,6 +68,7 @@ export default function ReviewPopup() {
         userPhoto: user.photoURL || '',
         rating,
         comment: comment.trim(),
+        status: 'pending',
         createdAt: serverTimestamp(),
       });
       await deleteDoc(doc(firestore, 'reviewPermissions', user.uid)).catch(() => {});
@@ -54,7 +77,7 @@ export default function ReviewPopup() {
       setComment('');
       toast({
         title: 'تم استلام تقييمك',
-        description: 'شكراً لك! تقييمك هيظهر في الصفحة الرئيسية.',
+        description: 'شكراً لك! تقييمك هيظهر في الصفحة الرئيسية بعد موافقة الإدارة.',
       });
     } catch {
       toast({
@@ -68,7 +91,7 @@ export default function ReviewPopup() {
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="overflow-hidden rounded-[2rem] border-0 p-0 shadow-2xl sm:max-w-md" dir="rtl">
         <div className="sidebar-navy px-6 pb-6 pt-7 text-white">
           <DialogHeader className="text-right">
@@ -126,7 +149,7 @@ export default function ReviewPopup() {
           </div>
           <p className="inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground">
             <BadgeCheck className="h-4 w-4 text-emerald-600" />
-            تقييمك هيتنشر باسمك كمستخدم موثّق في الصفحة الرئيسية.
+            تقييمك هيتنشر باسمك كمستخدم موثّق في الصفحة الرئيسية بعد موافقة الإدارة.
           </p>
           <Button
             onClick={() => void handleSubmitReview()}
