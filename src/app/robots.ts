@@ -33,6 +33,8 @@ export default function robots(): MetadataRoute.Robots {
         '/art',
         '/forgot-password',
         '/notifications',
+        '/profile',
+        '/messages',
         '/login',
         '/signup',
         '/buy',
