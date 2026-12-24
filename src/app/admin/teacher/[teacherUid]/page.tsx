@@ -71,15 +71,17 @@ export default function AdminTeacherPage() {
       // مزامنة التوثيق لصفحة البروفايل العامة على Realtime Database
       if ('isVerified' in data) {
         try {
-          await rtdbUpdate(rtdbRef(database, `verifiedUsers/${teacherUid}`), {
-            isVerified: !!data.isVerified,
-          });
           const snap = await rtdbGet(rtdbRef(database, `publicProfiles/${teacherUid}`));
           if (snap.exists()) {
             await rtdbUpdate(rtdbRef(database, `publicProfiles/${teacherUid}`), {
               isVerified: !!data.isVerified,
             });
           }
+        } catch {}
+        try {
+          await rtdbUpdate(rtdbRef(database, `verifiedUsers/${teacherUid}`), {
+            isVerified: !!data.isVerified,
+          });
         } catch {}
       }
       toast({ title: msg });
