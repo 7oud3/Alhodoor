@@ -341,3 +341,15 @@ img, video, canvas, svg { max-width: 100%; }
 @media (min-width: 641px) and (max-width: 1023px) {
   main { max-width: 100%; }
 }
+
+/* شريط تقدم الإشعار الجانبي */
+@keyframes alhodoor-toast-progress {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+.alhodoor-toast-progress {
+  animation: alhodoor-toast-progress 5s linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .alhodoor-toast-progress { animation: none; width: 100%; }
+}
