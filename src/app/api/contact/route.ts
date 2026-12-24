@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { sendTelegramNotification } from '@/lib/server/telegram';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,15 +97,15 @@ export async function POST(req: NextRequest) {
     console.error('contact firestore error', e);
   }
 
-  // إشعار تيليجرام (بوت الأدمن + القناة) عبر الوركر — اختياري ولا يعطّل الإرسال.
+  // إشعار تيليجرام (بوت الأدمن + القناة) من سيرفر Vercel نفسه —
+  // قيم تيليجرام من متغيرات بيئة Vercel فقط، اختياري ولا يعطّل الإرسال.
   try {
-    await fetch('https://alhodoor.7oud3-me.workers.dev/telegram/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Contact-Token': process.env.CONTACT_TOKEN!.trim() },
-      body: JSON.stringify({ name, subject, message }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(10000),
-    });
+    await sendTelegramNotification(
+      '✉️ رسالة تواصل جديدة على الحضور\n' +
+      'الاسم: ' + name + '\n' +
+      'الموضوع: ' + subject + '\n' +
+      message.slice(0, 800),
+    );
   } catch {}
 
   if (!inboxOk && !saved) {
