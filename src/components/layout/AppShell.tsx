@@ -86,7 +86,7 @@ function isActive(pathname: string | null, href: string) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const auth = useAuth();
   const firestore = useFirestore();
   const { config } = useAppConfig();
@@ -346,7 +346,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ModeToggle />
               </div>
 
-              {user ? (
+              {isUserLoading ? (
+                <div aria-hidden="true" className="flex items-center gap-2.5 rounded-2xl border border-border bg-card py-1.5 pl-2 pr-3 shadow-sm">
+                  <span className="hidden sm:block">
+                    <span className="block h-3.5 w-20 animate-pulse rounded bg-muted" />
+                    <span className="mt-1.5 block h-2.5 w-10 animate-pulse rounded bg-muted" />
+                  </span>
+                  <span className="h-10 w-10 animate-pulse rounded-full bg-muted" />
+                </div>
+              ) : user ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
