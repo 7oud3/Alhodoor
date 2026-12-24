@@ -353,3 +353,68 @@ img, video, canvas, svg { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .alhodoor-toast-progress { animation: none; width: 100%; }
 }
+
+/* ---------- حركات لوحة تحكم المعلم: كل عنصر لوحده ---------- */
+@keyframes dash-rise {
+  from { opacity: 0; transform: translateY(22px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes dash-slide {
+  from { opacity: 0; transform: translateX(26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes dash-pop {
+  0% { opacity: 0; transform: scale(.92); }
+  70% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes dash-icon-bob {
+  0%,100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(-4deg); }
+}
+.dash-item {
+  opacity: 0;
+  animation: dash-rise .65s cubic-bezier(.22,1,.36,1) forwards;
+  animation-delay: var(--dash-delay, 0ms);
+  will-change: transform, opacity;
+}
+.dash-item-slide { animation-name: dash-slide; }
+.dash-item-pop { animation-name: dash-pop; }
+.dash-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s ease, border-color .35s ease;
+}
+.dash-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, hsl(var(--primary) / .10) 48%, transparent 66%);
+  transform: translateX(120%);
+  transition: transform .7s ease;
+}
+.dash-card:hover, .dash-card:focus-visible {
+  transform: translateY(-5px) scale(1.012);
+  border-color: hsl(var(--primary) / .35);
+}
+.dash-card:hover::after, .dash-card:focus-visible::after { transform: translateX(-120%); }
+.dash-card:active { transform: translateY(-1px) scale(.99); }
+.dash-icon { transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+.dash-card:hover .dash-icon, .dash-card:focus-visible .dash-icon {
+  animation: dash-icon-bob .7s ease-in-out;
+  transform: scale(1.08);
+}
+.dash-row {
+  opacity: 0;
+  animation: dash-slide .55s cubic-bezier(.22,1,.36,1) forwards;
+  animation-delay: var(--dash-delay, 0ms);
+  transition: transform .3s ease, background-color .3s ease;
+  border-radius: 1rem;
+}
+.dash-row:hover { transform: translateX(-4px); background-color: hsl(var(--primary) / .05); }
+@media (prefers-reduced-motion: reduce) {
+  .dash-item, .dash-row { opacity: 1; animation: none; }
+  .dash-card, .dash-card::after, .dash-icon, .dash-row { transition: none; }
+  .dash-card:hover .dash-icon { animation: none; }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, type CSSProperties } from 'react';
 import { useUser } from '@/firebase';
 import { useStudents, useAttendance, usePayments, useSchedule } from '@/hooks/use-app-data';
 import { Card, CardContent } from '@/components/ui/card';
@@ -269,7 +269,7 @@ export default function Home() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       {/* ---------- الترحيب ---------- */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="dash-item flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
             أهلاً بك، <span className="text-gradient-brand">{user?.displayName || 'المعلم'}</span>
@@ -278,7 +278,7 @@ export default function Home() {
             {greeting} — إليك نظرة سريعة على نشاطك اليوم.
           </p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-black shadow-sm">
+        <span className="dash-item dash-item-pop inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-black shadow-sm" style={{ '--dash-delay': '120ms' } as CSSProperties}>
           <CalendarDays className="h-4 w-4 text-primary" />
           {format(new Date(), 'EEEE، d MMMM yyyy', { locale: ar })}
         </span>
@@ -286,7 +286,7 @@ export default function Home() {
 
       {/* ---------- تثبيت التطبيق ---------- */}
       {isInstallable && !isStandalone && (
-        <Card className="sidebar-navy overflow-hidden rounded-3xl border-0 text-white">
+        <Card className="dash-item sidebar-navy overflow-hidden rounded-3xl border-0 text-white">
           <CardContent className="flex flex-col items-center justify-between gap-5 p-6 sm:flex-row">
             <div className="flex items-center gap-4 text-center sm:text-right">
               <span className="rounded-2xl bg-white/15 p-3 backdrop-blur">
@@ -311,9 +311,9 @@ export default function Home() {
 
       {/* ---------- بطاقات الإحصائيات ---------- */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map((card) =>
+        {statCards.map((card, i) =>
           isLoading ? (
-            <div key={card.label} className="app-card p-6">
+            <div key={card.label} className="dash-item app-card p-6" style={{ '--dash-delay': `${i * 90}ms` } as CSSProperties}>
               <Skeleton className="h-5 w-28" />
               <Skeleton className="mt-4 h-10 w-20" />
               <Skeleton className="mt-3 h-4 w-36" />
@@ -323,11 +323,12 @@ export default function Home() {
               key={card.label}
               type="button"
               onClick={() => handleProtectedClick(card.href)}
-              className="app-card app-card-hover p-6 text-right"
+              className="dash-item dash-card app-card app-card-hover p-6 text-right"
+              style={{ '--dash-delay': `${i * 90}ms` } as CSSProperties}
             >
               <span className="flex items-start justify-between gap-3">
                 <span className="text-lg font-black">{card.label}</span>
-                <span className={cn('rounded-2xl p-3', card.iconClass)}>
+                <span className={cn('dash-icon rounded-2xl p-3', card.iconClass)}>
                   <card.icon className="h-6 w-6" />
                 </span>
               </span>
@@ -352,7 +353,7 @@ export default function Home() {
 
       {/* ---------- نظرة عامة + الحصص القادمة ---------- */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="app-card xl:col-span-2">
+        <Card className="dash-item dash-item-slide app-card xl:col-span-2" style={{ '--dash-delay': '180ms' } as CSSProperties}>
           <CardContent className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -470,7 +471,7 @@ export default function Home() {
         </Card>
 
         {/* الحصص القادمة */}
-        <Card className="app-card">
+        <Card className="dash-item dash-item-slide app-card" style={{ '--dash-delay': '280ms' } as CSSProperties}>
           <CardContent className="flex h-full flex-col p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-2xl font-black">الحصص القادمة</h2>
@@ -491,9 +492,9 @@ export default function Home() {
               </div>
             ) : upcoming.length > 0 ? (
               <ul className="mt-5 flex-1 divide-y divide-border/70">
-                {upcoming.map((session) => (
-                  <li key={session.key} className="flex items-center gap-3 py-3.5 first:pt-1">
-                    <span className="rounded-2xl bg-primary/10 p-3 text-primary">
+                {upcoming.map((session, i) => (
+                  <li key={session.key} className="dash-row flex items-center gap-3 px-2 py-3.5 first:pt-1" style={{ '--dash-delay': `${380 + i * 90}ms` } as CSSProperties}>
+                    <span className="dash-icon rounded-2xl bg-primary/10 p-3 text-primary">
                       <GraduationCap className="h-6 w-6" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -546,16 +547,17 @@ export default function Home() {
 
       {/* ---------- روابط سريعة ---------- */}
       <section>
-        <h2 className="mb-4 text-2xl font-black">روابط سريعة</h2>
+        <h2 className="dash-item mb-4 text-2xl font-black">روابط سريعة</h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {quickLinks.map((link) => (
+          {quickLinks.map((link, i) => (
             <button
               key={link.href}
               type="button"
               onClick={() => handleProtectedClick(link.href)}
-              className="app-card app-card-hover group p-5 text-right"
+              className="dash-item dash-item-pop dash-card app-card app-card-hover group p-5 text-right"
+              style={{ '--dash-delay': `${i * 70}ms` } as CSSProperties}
             >
-              <span className="inline-flex rounded-2xl bg-primary/10 p-3 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="dash-icon inline-flex rounded-2xl bg-primary/10 p-3 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                 <link.icon className="h-6 w-6" />
               </span>
               <span className="mt-3 block font-black">{link.name}</span>
@@ -573,14 +575,15 @@ export default function Home() {
           { name: 'المرحلة الابتدائية', desc: 'تأسيس المستقبل من الأول للسادس', href: '/stage/primary' },
           { name: 'المرحلة الإعدادية', desc: 'بناء الشخصية من الأول للثالث', href: '/stage/preparatory' },
           { name: 'المرحلة الثانوية', desc: 'طريق النجاح من الأول للثالث', href: '/stage/secondary' },
-        ].map((stage) => (
+        ].map((stage, i) => (
           <button
             key={stage.href}
             type="button"
             onClick={() => handleProtectedClick(stage.href)}
-            className="app-card app-card-hover group flex items-center gap-4 p-5 text-right"
+            className="dash-item dash-item-slide dash-card app-card app-card-hover group flex items-center gap-4 p-5 text-right"
+            style={{ '--dash-delay': `${i * 110}ms` } as CSSProperties}
           >
-            <span className="rounded-2xl bg-primary/10 p-3.5 text-primary">
+            <span className="dash-icon rounded-2xl bg-primary/10 p-3.5 text-primary">
               <GraduationCap className="h-7 w-7" />
             </span>
             <span className="flex-1">
@@ -592,7 +595,9 @@ export default function Home() {
         ))}
       </section>
 
-      <BlogFeed />
+      <div className="dash-item" style={{ '--dash-delay': '200ms' } as CSSProperties}>
+        <BlogFeed />
+      </div>
 
       {/* ---------- تنبيه تسجيل الدخول ---------- */}
       <Dialog open={showAuthDialog} onOpenChange={setShowAuthDialog}>
